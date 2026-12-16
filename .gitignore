@@ -1,0 +1,10 @@
+# copyrighted game data and everything derived from it
+CD/
+extracted/
+gen/
+build/
+save/
+.DS_Store
+Wipeout for Windows/
+Wipeout for Windows.zip
+win/sdl3/

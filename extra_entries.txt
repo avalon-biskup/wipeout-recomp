@@ -1,0 +1,2 @@
+# Function addresses the recompiler cannot discover on its own, one hex address per line.
+# If the game stops with "DISPATCH: no function at XXXXXXXX", add it here and rerun build.sh.
