@@ -421,21 +421,23 @@ def gen(entry):
     w.append('}')
     return '\n'.join(w), len(order)
 os.makedirs(out, exist_ok=True); NF = 4 if MOVIE else 16
-for f in os.listdir(out):
-    if f.startswith(MOD) and f.endswith(('.c','.h')): os.remove(os.path.join(out,f))
+old = {f for f in os.listdir(out) if f.startswith(MOD) and f.endswith(('.c','.h'))}
+def save(name, data):      # an unchanged file keeps its date, so it is not compiled again
+    p = os.path.join(out, name); data = data.encode() if isinstance(data, str) else data; old.discard(name)
+    if not os.path.exists(p) or open(p,'rb').read() != data:
+        with open(p,'wb') as f: f.write(data)
 es = sorted(entries); chunks = [['#include "cpu.h"\n#include "funcs.h"'] for _ in range(NF)]; tot = 0
 for k,e in enumerate(es):
     s,n = gen(e); tot += n; chunks[k*NF//len(es)].append(s)
 import re
 def named(t): return re.sub(r'\bf_(?=[0-9a-f]+\b)', PRE, t)
-for k,ch in enumerate(chunks): open(f'{out}/{MOD}{k:02d}.c','w').write(named('\n'.join(ch)).replace('"funcs.h"',f'"{MOD}_funcs.h"'))
-open(f'{out}/{MOD}_funcs.h','w').write(named('\n'.join(f'void f_{e:x}(void);' for e in es)+'\n'))
-with open(f'{out}/{MOD}_table.c','w') as f:
-    f.write(named(f'#include "cpu.h"\n#include "{MOD}_funcs.h"\nstatic const struct fent t[]={{'+','.join(f'{{{e:#x},f_{e:x}}}' for e in es)+'};\n'))
-    f.write(f'const struct module mod_{MOD}={{t,{len(es)},{CB:#x},{CE:#x},{L.entry:#x},{L.esp:#x},"gen/{MOD}.bin"}};\n')
+for k,ch in enumerate(chunks): save(f'{MOD}{k:02d}.c', named('\n'.join(ch)).replace('"funcs.h"',f'"{MOD}_funcs.h"'))
+save(f'{MOD}_funcs.h', named('\n'.join(f'void f_{e:x}(void);' for e in es)+'\n'))
+save(f'{MOD}_table.c', named(f'#include "cpu.h"\n#include "{MOD}_funcs.h"\nstatic const struct fent t[]={{'+','.join(f'{{{e:#x},f_{e:x}}}' for e in es)+'};\n')
+    + f'const struct module mod_{MOD}={{t,{len(es)},{CB:#x},{CE:#x},{L.entry:#x},{L.esp:#x},"gen/{MOD}.bin"}};\n')
 # image: relocated initial memory, loaded at run time from the user's own EXE
-with open(f'{out}/{MOD}.bin','wb') as f:
-    import struct
-    for o in L.objs: f.write(struct.pack('<II',o['base'],len(o['mem']))+bytes(o['mem']))
+import struct
+save(f'{MOD}.bin', b''.join(struct.pack('<II',o['base'],len(o['mem']))+bytes(o['mem']) for o in L.objs))
+for f in old: os.remove(os.path.join(out,f))
 print('functions',len(es),'insns',tot,'unimpl',len(unimpl))
 for a,v in sorted(unimpl.items())[:60]: print(hex(a),v)

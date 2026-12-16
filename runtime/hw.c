@@ -21,7 +21,6 @@ static void pic_out(int k,int port1,u8 v){
 static struct { u32 reload; u8 rw, lo, wstate, rstate, mode; int latched; u16 latch; u64 start; } pit[3];
 static u64 pit_next; 
 static u64 per(int ch){ return (u64)(pit[ch].reload*1e9/PITHZ); }
-u64 pit_ns(void){ return per(0); }
 static u16 pit_count(int ch){ u64 t=(u64)((now_ns()-pit[ch].start)*(PITHZ/1e9)); u32 r=pit[ch].reload; u32 d=pit[ch].mode==3?(t*2)%r:t%r; return (u16)(r-d); }
 static void pit_out(u32 p,u8 v){
     if(p==3){ int ch=v>>6; if(ch==3)return; if(!(v&0x30)){pit[ch].latch=pit_count(ch);pit[ch].latched=1;pit[ch].rstate=0;return;}
@@ -40,7 +39,7 @@ static u16 bq[32]; static int bh,bt; static const char asc[]="\0\x1b""1234567890
 void kbd_bios_irq(void){ u8 s=kcur; kfull=0; if(s<0x80&&s!=0x2a&&s!=0x36&&s!=0x1d&&s!=0x38){ bq[bt++&31]=s<<8|(s<sizeof asc-1?asc[s]:0); } }
 int kbd_bios_get(int rm){ if(bh==bt)return -1; int v=bq[bh&31]; if(rm)bh++; return v; }
 // VGA
-u8 vga_dac[768]; int vga_start, vga_mode=3; static u8 dw,dwc,dr,drc,dmask=0xff,crtc_i,crtc[64],seq_i,seq[8],gc_i,gc[16]; 
+u8 vga_dac[768]; int vga_start, vga_mode=3; static u8 dw,dwc,dr,drc,crtc_i,crtc[64],seq_i,seq[8],gc_i,gc[16]; 
 static u8 st1(void){ u64 t=now_ns()%14268000ull; u8 v=0; if(t<850000)v|=9; else if(t%31778<6000)v|=1; return v; }
 static u32 in8(u32 p){
     if(p>=0x220&&p<0x230) return sb_in(p);
@@ -64,7 +63,7 @@ static void out8(u32 p,u8 v){
     case 0x20: case 0x21: pic_out(0,p&1,v); break; case 0xa0: case 0xa1: pic_out(1,p&1,v); break;
     case 0x40: case 0x41: case 0x42: case 0x43: pit_out(p-0x40,v); break;
     case 0x61: p61=v; break;
-    case 0x3c6: dmask=v; break; case 0x3c7: dr=v;drc=0; break; case 0x3c8: dw=v;dwc=0; break; case 0x3c9: vga_dac[dw*3+dwc]=v&63; if(++dwc==3){dwc=0;dw++;} break;
+    case 0x3c6: break; case 0x3c7: dr=v;drc=0; break; case 0x3c8: dw=v;dwc=0; break; case 0x3c9: vga_dac[dw*3+dwc]=v&63; if(++dwc==3){dwc=0;dw++;} break;
     case 0x3c4: seq_i=v; break; case 0x3c5: seq[seq_i&7]=v; LOG("SEQ[%x]=%x\n",seq_i,v); break; case 0x3ce: gc_i=v; break; case 0x3cf: gc[gc_i&15]=v; break;
     case 0x3d4: crtc_i=v; break; case 0x3d5: crtc[crtc_i&63]=v; if(crtc_i==0xd||crtc_i==0xc) vga_start=(crtc[0xc]<<8|crtc[0xd]); else LOG("CRTC[%x]=%x\n",crtc_i,v); break;
     default: { static u8 seen[65536]; if(!seen[p&0xffff]++) LOG("out %x <- %x\n",p,v); }

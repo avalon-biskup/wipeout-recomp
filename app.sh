@@ -1,18 +1,17 @@
 #!/bin/zsh
 # Build Wipeout.app: self-contained (game data, SDL3, icon). Saves go to ~/Library/Application Support/Wipeout.
 set -e
-cd "${0:A:h}"
-./build.sh
-OUT=${WIPEOUT_OUT:-/path/to/games/RECOMP}   # where finished builds go
-[[ -d $OUT ]] || { echo "$OUT is not there (drive not connected?); set WIPEOUT_OUT to build elsewhere"; exit 1; }
+cd "${0:A:h}"; source tools/common.sh
+need_out; ./build.sh
+X=$WORK/build/wipeout
 A="$OUT/Wipeout.app"; rm -rf "$A"; mkdir -p "$A"/Contents/{MacOS,Frameworks,Resources/CD}
-cp build/wipeout "$A"/Contents/MacOS/Wipeout
+cp $X "$A"/Contents/MacOS/Wipeout
 cp -L /opt/homebrew/opt/sdl3/lib/libSDL3.0.dylib "$A"/Contents/Frameworks/; chmod u+w "$A"/Contents/Frameworks/*
 install_name_tool -id @rpath/libSDL3.0.dylib "$A"/Contents/Frameworks/libSDL3.0.dylib
-install_name_tool -change $(otool -L build/wipeout | awk '/libSDL3/{print $1}') @executable_path/../Frameworks/libSDL3.0.dylib "$A"/Contents/MacOS/Wipeout
-ditto extracted "$A"/Contents/Resources/extracted; ditto CD/WipeO.bin CD/WipeO.cue "$A"/Contents/Resources/CD/; mkdir "$A"/Contents/Resources/gen; cp gen/*.bin "$A"/Contents/Resources/gen/
+install_name_tool -change $(otool -L $X | awk '/libSDL3/{print $1}') @executable_path/../Frameworks/libSDL3.0.dylib "$A"/Contents/MacOS/Wipeout
+ditto $FILES "$A"/Contents/Resources/extracted; rm "$A"/Contents/Resources/extracted/.done; ditto CD/WipeO.bin CD/WipeO.cue "$A"/Contents/Resources/CD/; mkdir "$A"/Contents/Resources/gen; cp $GEN/{game,movie}.bin "$A"/Contents/Resources/gen/
 cp app/AppIcon.icns "$A"/Contents/Resources/
-min=$(otool -l build/wipeout | awk '/minos/{print $2; exit}')
+min=$(otool -l $X | awk '/minos/{print $2; exit}')
 cat > "$A"/Contents/Info.plist <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">

@@ -19,17 +19,17 @@ extern u64 log_t0;
 #define WARN(...) fprintf(stderr,__VA_ARGS__)
 u64 now_ns(void);
 // hw.c
-void hw_init(void); void hw_tick(u64 now); void raise_irq(int n); int irq_busy(int n); void pic_ack_pending(void); int pic_next(void); void kbd_push(u8 code);
-extern u8 vga_dac[768]; extern int vga_start; extern int vga_mode; u64 pit_ns(void); extern u32 irq0_count, flips;
+void hw_init(void); void hw_tick(u64 now); void raise_irq(int n); int irq_busy(int n); int pic_next(void); void kbd_push(u8 code);
+extern u8 vga_dac[768]; extern int vga_start; extern int vga_mode; extern u32 irq0_count, flips;
 int kbd_bios_get(int remove); void kbd_bios_irq(void);
 // dos.c
 void dos_init(void); void int21(void); void int31(void); struct vec { u16 sel; u32 off; }; extern struct vec pmvec[256]; u32 selbase(u16 s);
 // video.c
 void vid_init(void); void vid_tick(u64 now); extern int mouse_dx, mouse_dy, mouse_btn, mouse_x, mouse_y;
 // sound.c
-void snd_init(void); void sb_wide(void); void snd_tick(u64 now); u32 sb_in(u32 port); void sb_out(u32 port, u8 v); void dma_out(u32 port, u8 v); u8 dma_in(u32 port); extern u8 dma_owned;
+void snd_init(void); void sb_wide(void); void snd_tick(u64 now); u32 sb_in(u32 port); void sb_out(u32 port, u8 v); void dma_out(u32 port, u8 v); u8 dma_in(u32 port);
 // cd.c
-void cd_init(const char *bin); void mscdex(u32 *eax, u32 *ebx, u32 *ecx, u32 *edx, u32 es_base); void cd_tick(void); int cd_render(s16 *out, int frames);
+void cd_init(const char *bin); void mscdex(u32 *eax, u32 *ebx, u32 *ecx, u32 *edx, u32 es_base); int cd_render(s16 *out, int frames);
 void quit_game(int code);
 void ws_init(void); void ws_opened(const char*name); int vid_pick_ratio(int preset,int mfx);
 extern int vid_43; u32 dos_heap_top(void);

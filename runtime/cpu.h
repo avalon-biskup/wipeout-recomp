@@ -17,7 +17,7 @@ typedef struct {
     u32 trace[256]; u32 ti;
 } cpu_t;
 extern cpu_t c; extern int budget;
-struct fent { u32 addr; void (*fn)(void); }; struct seg_ent { u32 base, size; };
+struct fent { u32 addr; void (*fn)(void); };
 struct module { const struct fent*f; int n; u32 base, end, entry, esp; const char*image; }; extern const struct module mod_game, mod_movie;
 void poll(void); void dispatch(u32 addr); void badret(u32 want); void trap(u32 addr); void do_int(int n);
 u32 io_in(u32 port, int sz); void io_out(u32 port, u32 v, int sz); void setseg(int s, u16 v); void hlt(void);

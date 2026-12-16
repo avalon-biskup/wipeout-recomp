@@ -89,8 +89,8 @@ static void fill(const pt*p,int n,const u8*tex,int shade,int blend,u8 col){ // c
             u8 s=tex[v<<8|u]; if(shade)d[x]=st[s]; else if(!blend)d[x]=s; else if(s)d[x]=blend==1?s:bt[d[x]]; }
     } }
 // One quad: screen keys plus optional texture coordinates. Uses the real 3D positions when every corner is known.
-static void quad(const u32*k,const float (*uv)[2],u8 nuv,const u8*tex,int shade,int blend,u8 col){
-    vert*v[4]; int known=0,syn=0,f=0; (void)nuv; for(int i=0;i<4;i++) if(synthetic(k[i])){syn=1;if(f==i&&i<3)f++;}
+static void quad(const u32*k,const float (*uv)[2],const u8*tex,int shade,int blend,u8 col){
+    vert*v[4]; int known=0,syn=0,f=0; for(int i=0;i<4;i++) if(synthetic(k[i])){syn=1;if(f==i&&i<3)f++;}
     static const s8 d[5][2]={{0,0},{0,1},{0,-1},{1,0},{-1,0}}; // several vertices can share a pixel: insist on four that were projected together
     for(int n=0;n<5&&!known;n++){ u32 key=synthetic(k[f])?k[f]:(u16)((s16)k[f]+d[n][0])|(u32)(u16)((s16)(k[f]>>16)+d[n][1])<<16;
         for(vert*a=vfind(key);a&&!known;a=a->older?&vs[a->older-1]:0){ int good=1; for(int i=0;i<4&&good;i++){ v[i]=i==f?a:vnear(k[i],a->batch); good=v[i]!=0; } known=good; } }
@@ -108,12 +108,12 @@ static void quad(const u32*k,const float (*uv)[2],u8 nuv,const u8*tex,int shade,
     for(int pass=gfx_scale>1?0:1;pass<2;pass++){ target(pass==0?gfx_scale:1); pt s[10]; for(int i=0;i<n;i++){ s[i]=q[i]; s[i].x=(q[i].x+(float)ws_off)*(float)TK; s[i].y=q[i].y*(200.f/240.f)*(float)TK; } fill(s,n,tex,shade,blend,col); } }
 static const u8*page(u32 tp){ return M+0x234734+((u32)r8(0x3a420c+((r32(0x3a4208)&3)<<6)+(tp&31))<<16); }
 int gfx_flat(void){ // 1672d5
-    if(!native())return 0; u32 e=c.r[EDI]; u32 k[4]={r32(e+8),r32(e+0xc),r32(e+0x14),r32(e+0x10)}; quad(k,0,0,0,0,r8(e+6),r8(e+4)); return 1; }
+    if(!native())return 0; u32 e=c.r[EDI]; u32 k[4]={r32(e+8),r32(e+0xc),r32(e+0x14),r32(e+0x10)}; quad(k,0,0,0,r8(e+6),r8(e+4)); return 1; }
 int gfx_tex(void){ // 167456
     if(!native())return 0; u32 e=c.r[EDI]; static const u8 o[4]={8,0x10,0x20,0x18}; u32 k[4]; float uv[4][2],mu=-1,mv=-1,nu=999,nv=999;
     for(int i=0;i<4;i++){ k[i]=r32(e+o[i]); uv[i][0]=r8(e+o[i]+4); uv[i][1]=r8(e+o[i]+5); mu=fmaxf(mu,uv[i][0]);mv=fmaxf(mv,uv[i][1]);nu=fminf(nu,uv[i][0]);nv=fminf(nv,uv[i][1]); }
     int d3=1; for(int i=0;i<4;i++) if(!vnear(k[i],0))d3=0; if(d3)for(int i=0;i<4;i++){ if(uv[i][0]==mu&&mu>nu)uv[i][0]+=.98f; if(uv[i][1]==mv&&mv>nv)uv[i][1]+=.98f; if(mu==nu)uv[i][0]+=.5f; if(mv==nv)uv[i][1]+=.5f; }
-    quad(k,(const float(*)[2])uv,1,page(r16(e+0x16)),r8(e+5),r8(e+6),0); return 1; }
+    quad(k,(const float(*)[2])uv,page(r16(e+0x16)),r8(e+5),r8(e+6),0); return 1; }
 static void sprite(int w,int h,int mode){ // 0 plain, 1 glyph: solid colour
     u32 e=c.r[EDI]; int x=(s16)r16(e+8)+ws_off,y=(s16)r16(e+0xa),u=r8(e+0xc),v=r8(e+0xd); const u8*tex=page(r16(e+0xe)); int col=r8(e+4),shade=r8(e+5),blend=r8(e+6);
     if(y<0){ v+=-y; h-=-y; y=0; } if(y>239)return; y=r16(0x1de52c+2*(u32)y);
@@ -134,12 +134,12 @@ void gfx_flip(void){ if(!drawn)gfx_front_ok=0; drawn=0; } // two page flips with
 
 // ---- draw distance ----------------------------------------------------------------------------------------------
 #define FARLIM 120000.0
-static u8 seen[4096], listed[4096]; static u32 extsec[512]; static int next_;
+static u8 seen[4096], listed[4096];
 static double dist(u32 s){ double x=(s32)r32(0x4820bc)+(double)(s32)r32(s+0xc),y=(s32)r32(0x4820c0)+(double)(s32)r32(s+0x10),z=(s32)r32(0x4820c4)+(double)(s32)r32(s+0x14); return sqrt(x*x+y*y+z*z); }
 void f_1489e8(void); void f_11b46c(void);
 static void call(void(*f)(void),u32 at){ c.r[4]-=4; w32(c.r[4],at); f(); if(c.eip!=at)badret(at); }
 void gfx_track(int dir){ // esi=camera; the game's lists for this spot stop about 40000 units out: carry on along the track
-    u32 save[8]; memcpy(save,c.r,32); next_=0;
+    u32 save[8]; memcpy(save,c.r,32);
     // roomier primitive buffers (two, for double buffering)
     for(u32 b=0;b<2;b++){ w32(0x3cb988+b*4,LOWPOOL+b*0x80000); w32(0x4aed30+b*4,LOWPOOL+0x100000+b*0x80000); w32(0x4b1038+b*4,LOWPOOL+0x200000+b*0x80000); w32(0x4b1040+b*4,LOWPOOL+0x300000+b*0x80000); }
     if(gfx_classic)return; u32 T=r32(0x480b68),base=r32(T+0x14),n=r32(T+8),P=r32(c.r[ESI]+4),lo,co; if(n>4096||P<base)return;
@@ -150,8 +150,8 @@ void gfx_track(int dir){ // esi=camera; the game's lists for this spot stop abou
     for(u32 l=0;l<3;l++){ u32 a=r32(P+lo+l*4),m=r16(P+co+l*2); for(u32 j=0;j+1<m;j+=2){ u32 s=base+(u32)(s16)r16(a+2*j)*0x9c,k=r16(a+2*j+2),last=0; if(!OK(s))continue; if(nb<256)beg[nb++]=s;
         for(;k--&&OK(s);s=r32(s+8)){ seen[IDX(s)]=1; last=s; } if(last&&ne<256)end[ne++]=last; } }
     struct{u32 s,k;}run[64]; int nr=0;
-    for(int i=0;i<ne&&nr<64;i++){ if(dist(end[i])<26000)continue; u32 s=r32(end[i]+8),first=s,k=0; for(;k<70&&OK(s)&&!seen[IDX(s)]&&dist(s)<FARLIM;k++,s=r32(s+8)){ seen[IDX(s)]=1; if(next_<512)extsec[next_++]=s; } if(k){run[nr].s=first;run[nr++].k=k;} }
-    for(int i=0;i<nb&&nr<64;i++){ if(dist(beg[i])<26000)continue; u32 s=r32(beg[i]+4),first=0,k=0; for(;k<70&&OK(s)&&!seen[IDX(s)]&&dist(s)<FARLIM;k++,s=r32(s+4)){ seen[IDX(s)]=1; first=s; if(next_<512)extsec[next_++]=s; } if(k){run[nr].s=first;run[nr++].k=k;} }
+    for(int i=0;i<ne&&nr<64;i++){ if(dist(end[i])<26000)continue; u32 s=r32(end[i]+8),first=s,k=0; for(;k<70&&OK(s)&&!seen[IDX(s)]&&dist(s)<FARLIM;k++,s=r32(s+8)){ seen[IDX(s)]=1; } if(k){run[nr].s=first;run[nr++].k=k;} }
+    for(int i=0;i<nb&&nr<64;i++){ if(dist(beg[i])<26000)continue; u32 s=r32(beg[i]+4),first=0,k=0; for(;k<70&&OK(s)&&!seen[IDX(s)]&&dist(s)<FARLIM;k++,s=r32(s+4)){ seen[IDX(s)]=1; first=s; } if(k){run[nr].s=first;run[nr++].k=k;} }
     u32 cam=r32(c.r[ESI]); for(int i=0;i<nr;i++){ c.r[EAX]=run[i].s; c.r[EDX]=cam; c.r[EBX]=run[i].k; c.r[ECX]=(u32)dir; call(f_1489e8,0x11a5a7); memcpy(c.r,save,32); } }
 void gfx_scenery(void){ // end of 11b46c (ebp-4 = ship, esi = section): scenery belonging to the stretches of track further out
     static int busy; if(busy||gfx_classic)return; u32 S=c.r[ESI],ship=r32(c.r[EBP]-4); u32 T=r32(0x480b68),base=r32(T+0x14),n=r32(T+8); if(n>4096||!OK(S))return;
