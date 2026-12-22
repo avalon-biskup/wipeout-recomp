@@ -19,14 +19,14 @@ typedef struct {
 extern cpu_t c; extern int budget;
 struct fent { u32 addr; void (*fn)(void); };
 struct module { const struct fent*f; int n; u32 base, end, entry, esp; const char*image; }; extern const struct module mod_game, mod_movie;
-void poll(void); void dispatch(u32 addr); void badret(u32 want); void trap(u32 addr); void do_int(int n);
+void guest_poll(void); void dispatch(u32 addr); void badret(u32 want); void trap(u32 addr); void do_int(int n);
 u32 io_in(u32 port, int sz); void io_out(u32 port, u32 v, int sz); void setseg(int s, u16 v); void hlt(void);
 void div_error(u32 addr); void hook_flip(void);
 // widescreen: ws_w = framebuffer width (320 = original), ws_off = shift centring the game's 320-wide coordinates
 extern int ws_w, ws_off; void ws_edge_tex(void); void ws_edge_flat(void); void ws_flat_quad(void); void ws_frame(void); void ws_hud_text(void); void ws_background(void);
 // modern renderer (gfx.c); the int ones return 1 when they replace the original function
 int gfx_rotate(void); int gfx_project(void); int gfx_projectn(void); int gfx_nclip(void); int gfx_flat(void); int gfx_tex(void); int gfx_sprite(void); int gfx_glyph(void);
-void gfx_farvert(void); void gfx_ot_begin(void); void gfx_ot_end(void); void gfx_flip(void); void gfx_track(int dir); void gfx_scenery(void); void gfx_ghost_begin(void); int gfx_ghost_end(void); void gfx_race_reset(void); void pace_idle(void); void sb_wide(void); void test_track(void);
+void gfx_farvert(void); void gfx_ot_begin(void); void gfx_ot_end(void); void gfx_flip(void); void gfx_track(int dir); void gfx_scenery(void); void gfx_ghost_begin(void); int gfx_ghost_end(void); void gfx_race_reset(void); void pace_idle(void); void sb_wide(void); extern int drive_slot; int drive_setup(void);
 void rumble_wall(u32 ship); void rumble_sfx3(void); void rumble_sfx(void); void rumble_hit(u32 n); void rumble_tick(void);
 #define WS_RECIP 0x3e80000u
 #define WS_LOWRES 0x3e40000u
@@ -40,7 +40,7 @@ double rf80(u32 a); void wf80(u32 a, double v); void fsave(u32 a); void frstor(u
 #define WL(i,v) (c.r[i]=(c.r[i]&0xffffff00u)|(u8)(v))
 #define WH(i,v) (c.r[i]=(c.r[i]&0xffff00ffu)|((u32)(u8)(v)<<8))
 #define PAR(x) (!(__builtin_popcount(x)&1))
-#define POLL() do{if(__builtin_expect(--budget<0,0))poll();}while(0)
+#define POLL() do{if(__builtin_expect(--budget<0,0))guest_poll();}while(0)
 #define POLL_IF() POLL()
 #define ENTER(a) (c.trace[c.ti++&255]=(a))
 #define CALL(f,nx) do{c.r[4]-=4;w32(c.r[4],nx);f();if(__builtin_expect(c.eip!=(nx),0))badret(nx);}while(0)

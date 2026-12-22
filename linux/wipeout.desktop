@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Wipeout
+Comment=Wipeout (DOS, 1995), recompiled
+Exec=wipeout
+Icon=wipeout
+Categories=Game;ArcadeGame;
+Terminal=false
+StartupWMClass=wipeout

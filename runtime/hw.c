@@ -86,15 +86,15 @@ int pace_racing(void){ return now_ns()-race_t<150000000ull; }
 void pace_ghost(void){ tick_t=race_t=now_ns(); pmode=1; }
 void pace_single(void){ tick_t=race_t=now_ns(); pmode=3; }
 void pace_real(void){ race_t=now_ns(); pmode=2; }
-static void until(u64 t){ u64 n; while((n=now_ns())<t){ if(t-n>1500000) nap_us(500); else if(t-n>200000) nap_us(50); budget=0; poll(); } }
+static void until(u64 t){ u64 n; while((n=now_ns())<t){ if(t-n>1500000) nap_us(500); else if(t-n>200000) nap_us(50); budget=0; guest_poll(); } }
 void pace_present(void){
     if(pmode==1||pmode==3) until(tick_t+5000000ull); else if(pmode==2) until(tick_t+5000000ull+16666667ull);
     pmode=0; flips++; vid_present(); }
-void pace_idle(void){ nap_us(200); budget=0; poll(); }   // race loop waiting for the next tick
+void pace_idle(void){ nap_us(200); budget=0; guest_poll(); }   // race loop waiting for the next tick
 // The game's page flip. Outside races rendering free-runs, so wait for the next timer tick before showing each frame.
 void hook_flip(void){
     gfx_flip(); if(pace_racing())return;
     static u32 last; u64 lim=now_ns()+36000000ull;
-    while(irq0_count==last&&now_ns()<lim){ nap_us(300); budget=0; poll(); }
+    while(irq0_count==last&&now_ns()<lim){ nap_us(300); budget=0; guest_poll(); }
     last=irq0_count;
 }

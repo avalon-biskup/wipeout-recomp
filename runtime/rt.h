@@ -13,7 +13,7 @@
 #define AL ((u8)c.r[EAX])
 #define AH ((u8)(c.r[EAX]>>8))
 #define BL ((u8)c.r[EBX])
-extern int verbose; extern const char *root_dir;
+extern int verbose; extern const char *root_dir; extern int drive_pilot, drive_type;
 extern u64 log_t0;
 #define LOG(...) do{if(verbose){fprintf(stderr,"[%6llu] ",(unsigned long long)((now_ns()-log_t0)/1000000));fprintf(stderr,__VA_ARGS__);}}while(0)
 #define WARN(...) fprintf(stderr,__VA_ARGS__)
@@ -23,7 +23,7 @@ void hw_init(void); void hw_tick(u64 now); void raise_irq(int n); int irq_busy(i
 extern u8 vga_dac[768]; extern int vga_start; extern int vga_mode; extern u32 irq0_count, flips;
 int kbd_bios_get(int remove); void kbd_bios_irq(void);
 // dos.c
-void dos_init(void); void int21(void); void int31(void); struct vec { u16 sel; u32 off; }; extern struct vec pmvec[256]; u32 selbase(u16 s);
+extern const char*track_dir; void dos_init(void); void int21(void); void int31(void); struct vec { u16 sel; u32 off; }; extern struct vec pmvec[256]; u32 selbase(u16 s);
 // video.c
 void vid_init(void); void vid_tick(u64 now); extern int mouse_dx, mouse_dy, mouse_btn, mouse_x, mouse_y;
 // sound.c

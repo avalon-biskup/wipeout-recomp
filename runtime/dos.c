@@ -35,13 +35,15 @@ static void norm(u32 a,char*o){ // -> "/A/B"
     o[0]=0; for(int i=0;i<np;i++){strcat(o,"/");strcat(o,parts[i]);} for(char*q=o;*q;q++)*q=toupper(*q);
 }
 static void savep(const char*n,char*o){ sprintf(o,"save%s",n); } static void cdp(const char*n,char*o){ sprintf(o,"extracted%s",n); }
+const char*track_dir; // --track: files here stand in for the ones of the slot given to --drive
+static int trackp(const char*n,char*o,size_t z){ char d[32]; if(!track_dir)return 0; int l=snprintf(d,sizeof d,"/WIPEOUT/TRACK%02d/",drive_slot); if(strncmp(n,d,l))return 0; snprintf(o,z,"%s/%s",track_dir,n+l); return !access(o,R_OK); }
 static void mkparents(char*p){ for(char*q=p+5;*q;q++) if(*q=='/'){*q=0;mkdir(p,0755);*q='/';} }
 static void ok(void){ c.cf=0; } static void err(int e){ c.cf=1; W16(EAX,e); }
 static int fdn(int h){ return h>=5&&h<64?fdm[h]-1:-1; }
 static void opn(int mode,int create){
     char n[600],p[620]; norm(c.r[EDX],n); int fd=-1; savep(n,p);
     if(create){ mkparents(p); fd=open(p,O_RDWR|O_CREAT|O_TRUNC|O_BINARY,0644); }
-    else { fd=open(p,(mode&3?O_RDWR:O_RDONLY)|O_BINARY); struct stat s; if(fd>=0&&!fstat(fd,&s)&&S_ISDIR(s.st_mode)){close(fd);fd=-1;} if(fd<0){ cdp(n,p); fd=open(p,O_RDONLY|O_BINARY); if(fd>=0&&!fstat(fd,&s)&&S_ISDIR(s.st_mode)){close(fd);fd=-1;} } }
+    else { fd=open(p,(mode&3?O_RDWR:O_RDONLY)|O_BINARY); struct stat s; if(fd>=0&&!fstat(fd,&s)&&S_ISDIR(s.st_mode)){close(fd);fd=-1;} if(fd<0){ char t[1200]; if(!trackp(n,t,sizeof t)){cdp(n,p);snprintf(t,sizeof t,"%s",p);} fd=open(t,O_RDONLY|O_BINARY); if(fd>=0&&!fstat(fd,&s)&&S_ISDIR(s.st_mode)){close(fd);fd=-1;} } }
     LOG("open %s -> %d\n",n,fd); if(fd<0){err(2);return;} ws_opened(n);
     for(int h=5;h<64;h++) if(!fdm[h]){ fdm[h]=fd+1; c.r[EAX]=h; ok(); return; } close(fd); err(4);
 }

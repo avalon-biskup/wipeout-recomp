@@ -198,5 +198,3 @@ void gfx_ghost_begin(void){ // 131dcc: the render state for this tick has just b
 int gfx_ghost_end(void){ // 131d65: back at the top of the race loop
     if(ghost!=1)return 0; u32 tr=c.ti; memcpy(M+SNAP_LO,snap,dos_heap_top()-SNAP_LO); c=snapc; c.ti=tr; irq_hold=0; ghost=2; return 1; }
 void gfx_race_reset(void){ prev.ok=0; ghost=0; irq_hold=0; }
-
-void test_track(void){ const char*e=getenv("WIPEOUT_TRACK"); if(e){ int t=atoi(e); static const u8 circ[16]={0,3,1,8,2,9,10,11,5,6,7,12,4,13,14,15}; if(t>0&&t<16){ w8(c.r[EBP]+0x17,(u8)t); w8(c.r[EBP]+0x16,circ[t]); } } }

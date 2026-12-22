@@ -16,6 +16,11 @@ if(APPLE)
   target_sources(wipeout PRIVATE runtime/metal.m)
   set_source_files_properties(runtime/metal.m PROPERTIES COMPILE_OPTIONS "-fobjc-arc")
   target_link_libraries(wipeout PRIVATE SDL3::SDL3 "-framework Metal" "-framework MetalFX" "-framework QuartzCore" "-framework Foundation")
+elseif(CMAKE_SYSTEM_NAME STREQUAL Linux) # built by linux.sh; SDL3 is linked in
+  find_package(SDL3 REQUIRED CONFIG COMPONENTS SDL3-static)
+  set_source_files_properties(${RT} PROPERTIES COMPILE_OPTIONS "-O2;-fno-strict-aliasing")
+  target_link_libraries(wipeout PRIVATE SDL3::SDL3-static m)
+  target_link_options(wipeout PRIVATE -s)
 else() # Windows, cross-compiled by win.sh
   enable_language(RC)
   set(SDL ${CMAKE_SOURCE_DIR}/win/sdl3)

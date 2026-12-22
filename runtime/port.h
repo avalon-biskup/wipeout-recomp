@@ -1,5 +1,6 @@
-// What differs between macOS and Windows. Windows-only code is in win.c.
+// What differs between macOS, Linux and Windows. Windows-only code is in win.c.
 #pragma once
+#include <strings.h>
 #include "cpu.h"
 #include <setjmp.h>
 void nap_us(unsigned us);               // short sleep, precise on both systems

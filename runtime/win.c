@@ -1,4 +1,4 @@
-// Windows only: memory reservation, timing, crash report, and stand-ins for the Mac-only MetalFX code.
+// Windows only: memory reservation, timing and crash report.
 #ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <windows.h>
@@ -30,9 +30,4 @@ void win_setup(void){
     char exe[MAX_PATH*2]; DWORD n=GetModuleFileNameA(0,exe,sizeof exe); if(n&&n<sizeof exe){ char*s=strrchr(exe,'\\'); if(s){ *s=0; SetCurrentDirectoryA(exe); } }
     if(!GetConsoleWindow()) { freopen("wipeout.log","w",stderr); setvbuf(stderr,0,_IONBF,0); }
 }
-// No MetalFX on Windows: the 2x picture is scaled to the window by SDL instead.
-int mfx_supported(void){ return 1; }
-int mfx_start(void*l){ (void)l; return 0; }
-int mfx_present(const u32*px,int w,int h,float a){ (void)px;(void)w;(void)h;(void)a; return 0; }
-void mfx_dump(const char*bmp){ (void)bmp; }
 #endif

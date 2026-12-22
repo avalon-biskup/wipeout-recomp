@@ -4,7 +4,9 @@
 #include "port.h"
 #include <time.h>
 #ifndef _WIN32
+#ifdef __APPLE__
 #include <mach-o/dyld.h>
+#endif
 #include <signal.h>
 #include <sys/mman.h>
 #include <execinfo.h>
@@ -12,7 +14,11 @@
 u64 log_t0; cpu_t c; int budget, verbose; const char *root_dir = ".";
 static void (**ftab)(void); static const struct module*mod; static jb_t exitjb;
 #ifndef _WIN32
+#ifdef __APPLE__
 u64 now_ns(void){ return clock_gettime_nsec_np(CLOCK_UPTIME_RAW); }
+#else
+u64 now_ns(void){ struct timespec t; clock_gettime(CLOCK_MONOTONIC,&t); return (u64)t.tv_sec*1000000000ull+(u64)t.tv_nsec; }
+#endif
 void nap_us(unsigned us){ usleep(us); }
 #endif
 
@@ -69,7 +75,8 @@ static void deliver(int vec){
     if(!SETJMP(irqjb[d])){ dispatch(pmvec[vec].off); if(c.eip!=magic) badret(magic); }
     irqd=d;
 }
-void poll(void){
+// Not called poll(): on Linux that would stand in for the system one, which X11, Wayland and sound rely on.
+void guest_poll(void){
     static u64 last; budget=400;
     u64 t=now_ns();
     if(t-last>20000){ last=t; hw_tick(t); }
@@ -102,21 +109,40 @@ static void run(const struct module*m){
     hw_stop();
 }
 extern const char *script_path;
+// --drive SLOT[,PILOT[,TYPE]]: what the menus would have set (recomp.py skips them). The second time round, the race is over.
+int drive_slot, drive_pilot, drive_type=2;
+int drive_setup(void){
+    if(!drive_slot)return 0; static int done; if(done++)quit_game(0);
+    static const u8 circuit[16]={0,3,1,8,2,9,10,11,5,6,7,12,4,13,14,15}; u32 b=c.r[EBP]-0x12; int k=circuit[drive_slot];
+    w8(b+0x21,1); w8(b+0x28,k); w8(b+0x29,drive_slot); w8(b+0x2a,drive_pilot); w8(b+0x2c,k>7); w8(b+0x2d,drive_pilot/2); w8(b+0x32,drive_type);
+    w32(0x480b64,drive_pilot); w32(0x480b74,~0u); return 1;
+}
 // Inside Wipeout.app the game files are in Contents/Resources and saves go to ~/Library/Application Support/Wipeout.
+// Inside the Linux AppImage they are in usr/share/wipeout and saves go to ~/.local/share/Wipeout.
 static void app_root(void){
 #ifdef _WIN32
     win_setup();
 #else
-    char exe[2048]; u32 n=sizeof exe; if(_NSGetExecutablePath(exe,&n))return; char*x=strstr(exe,".app/Contents/MacOS/"); const char*home=getenv("HOME"); if(!x||!home)return; strcpy(x,".app/Contents/Resources");
-    static char root[1100]; snprintf(root,sizeof root,"%s/Library/Application Support/Wipeout",home); mkdir(root,0755);
+    char exe[2048]; const char*home=getenv("HOME"); static char root[1100];
+#ifdef __APPLE__
+    u32 n=sizeof exe; if(_NSGetExecutablePath(exe,&n))return; char*x=strstr(exe,".app/Contents/MacOS/"); if(!x||!home)return; strcpy(x,".app/Contents/Resources");
+    snprintf(root,sizeof root,"%s/Library/Application Support/Wipeout",home); mkdir(root,0755);
+#else
+    ssize_t n=readlink("/proc/self/exe",exe,sizeof exe-32); if(n<=0)return; exe[n]=0; char*x=strstr(exe,"/usr/bin/wipeout"); if(!x)return; strcpy(x,"/usr/share/wipeout"); if(access(exe,R_OK))return;
+    const char*data=getenv("XDG_DATA_HOME"); if(data&&*data=='/')snprintf(root,sizeof root,"%s/Wipeout",data); else if(home)snprintf(root,sizeof root,"%s/.local/share/Wipeout",home); else return;
+    for(char*q=root+1;;q++) if(*q=='/'||!*q){ char k=*q; *q=0; mkdir(root,0755); *q=k; if(!k)break; }
+#endif
     static const char*const d[]={"extracted","CD","gen"}; for(int i=0;i<3;i++){ char from[2200],to[1200]; snprintf(from,sizeof from,"%s/%s",exe,d[i]); snprintf(to,sizeof to,"%s/%s",root,d[i]); unlink(to); if(symlink(from,to)){perror(to);return;} }
     char sv[1200]; snprintf(sv,sizeof sv,"%s/save",root); mkdir(sv,0755); root_dir=root;
 #endif
 }
+#ifdef _WIN32
+#define realpath(a,b) _fullpath(b,a,sizeof b)
+#endif
 int main(int ac,char**av){ log_t0=now_ns(); app_root();
     const char *bin="CD/WipeO.bin"; int intro=-1;
     int ratio=-1,mfx=-1;
-    for(int i=1;i<ac;i++){ if(!strcmp(av[i],"--ratio")&&i+1<ac){ const char*r=av[++i]; ratio=!strcmp(r,"4:3")?0:!strcmp(r,"16:9")?1:!strcmp(r,"16:10")?2:-1; if(ratio<0){WARN("--ratio 4:3 | 16:9 | 16:10\n");return 1;} } else if(!strcmp(av[i],"--metalfx")&&i+1<ac){ i++; if(strcmp(av[i],"on")&&strcmp(av[i],"off")){WARN("--metalfx on | off\n");return 1;} mfx=!strcmp(av[i],"on"); } else if(!strcmp(av[i],"--intro"))intro=1; else if(!strcmp(av[i],"--no-intro"))intro=0; else if(!strcmp(av[i],"-v"))verbose=1; else if(!strcmp(av[i],"--script")&&i+1<ac)script_path=av[++i]; else if(!strcmp(av[i],"--root")&&i+1<ac)root_dir=av[++i]; else {WARN("usage: wipeout [--ratio 4:3|16:9|16:10] [--metalfx on|off] [--no-intro] [--root dir] [-v] [--script file]\n");return 1;} }
+    for(int i=1;i<ac;i++){ if(!strcmp(av[i],"--ratio")&&i+1<ac){ const char*r=av[++i]; ratio=!strcmp(r,"4:3")?0:!strcmp(r,"16:9")?1:!strcmp(r,"16:10")?2:-1; if(ratio<0){WARN("--ratio 4:3 | 16:9 | 16:10\n");return 1;} } else if(!strcmp(av[i],"--metalfx")&&i+1<ac){ i++; if(strcmp(av[i],"on")&&strcmp(av[i],"off")){WARN("--metalfx on | off\n");return 1;} mfx=!strcmp(av[i],"on"); } else if(!strcmp(av[i],"--intro"))intro=1; else if(!strcmp(av[i],"--no-intro"))intro=0; else if(!strcmp(av[i],"-v"))verbose=1; else if(!strcmp(av[i],"--script")&&i+1<ac)script_path=av[++i]; else if(!strcmp(av[i],"--track")&&i+1<ac){ static char t[1100]; track_dir=realpath(av[++i],t); if(!track_dir){perror(av[i]);return 1;} } else if(!strcmp(av[i],"--drive")&&i+1<ac){ if(sscanf(av[++i],"%d,%d,%d",&drive_slot,&drive_pilot,&drive_type)<1||drive_slot<1||drive_slot>14||drive_pilot<0||drive_pilot>7||drive_type<1||drive_type>3){WARN("--drive TRACK(1-14)[,PILOT(0-7)[,TYPE(1 championship 2 single 3 time trial)]]\n");return 1;} } else if(!strcmp(av[i],"--root")&&i+1<ac)root_dir=av[++i]; else {WARN("usage: wipeout [--ratio 4:3|16:9|16:10] [--metalfx on|off] [--no-intro] [--drive track[,pilot[,type]]] [--track dir] [--root dir] [-v] [--script file]\n");return 1;} }
     if(chdir(root_dir)){perror(root_dir);return 1;}
 #ifdef _WIN32
     if(!win_reserve(M,1ull<<32,RAM_SIZE)){WARN("cannot reserve guest memory\n");return 1;}
@@ -128,7 +154,7 @@ int main(int ac,char**av){ log_t0=now_ns(); app_root();
     sigaction(SIGSEGV,&sa,0);sigaction(SIGBUS,&sa,0);sigaction(SIGILL,&sa,0);sigaction(SIGTRAP,&sa,0);
 #endif
     gfx_classic=getenv("WIPEOUT_CLASSIC")!=0; gfx_60=!getenv("WIPEOUT_30");
-    vid_init(); if(ratio<0&&script_path)ratio=0; if(intro<0)intro=!script_path; ratio=vid_pick_ratio(ratio,mfx); snd_init(); cd_init(bin);
+    vid_init(); if(ratio<0&&script_path)ratio=0; if(intro<0)intro=!script_path&&!drive_slot; ratio=vid_pick_ratio(ratio,mfx); snd_init(); cd_init(bin);
     if(intro){ vid_43=1; run(&mod_movie); vid_43=0; }
     run(&mod_game); quit_game(0);
 }

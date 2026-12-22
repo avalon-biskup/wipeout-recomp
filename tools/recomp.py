@@ -40,7 +40,9 @@ PATCHES[0x131dcc] = lambda c: 'gfx_ghost_begin();' + c
 for _a, _r in ((0x128501,1),(0x128bb6,1),(0x1291e8,0),(0x129972,3),(0x12a48a,3)): PATCHES[_a] = (lambda r: lambda c: f'rumble_hit(c.r[{r}]);' + c)(_r)  # weapon hits ship
 # Silverstream (tracks 9 and 13): 5th place or better qualifies, instead of 3rd
 for _a in (0x12437f, 0x124540, 0x125b90, 0x130c4a, 0x130d07, 0x130d66, 0x130e1f, 0x131027): PATCHES[_a] = _sub(('b=0x3u', 'b=(r32(0x480b44)==9||r32(0x480b44)==13)?5:3'))
-PATCHES[0x118374] = lambda c: 'test_track();' + c         # WIPEOUT_TRACK=n: for testing
+# --drive: from start-up straight into one race, no title or menus, and out again afterwards
+PATCHES[0x118008] = lambda c: 'if(drive_slot){w32(c.r[5]+0x72,0);goto L11820b;}' + c     # 0x72: demo race
+PATCHES[0x118273] = lambda c: 'if(!drive_setup()){' + c + '}'
 # Scenery sprites (157e0c). One whose anchor has no real screen position must not be drawn; and one off the screen made the
 # original lose its place in the object, dropping everything after it
 PATCHES[0x158c3b] = lambda c: 'if((s16)r16(c.r[7]+2*c.r[2])>=2048)c.r[0]|=0x40;' + c

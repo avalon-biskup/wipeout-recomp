@@ -5,14 +5,14 @@ No x86 emulator is involved. You need your own disc image in `CD/`.
 
     ./build.sh     # extract + recompile + build
     ./play.sh      # run   (-v for a log)
+    ./editor.sh   # build Wipeout Track Editor.app beside it (macOS 15 or later)
     ./app.sh       # build /path/to/games/RECOMP/Wipeout.app (WIPEOUT_OUT=dir to change): standalone, game data included, icon from app/logo.webp
 
 The app keeps its saves in `~/Library/Application Support/Wipeout`.
 
 Everything made by a build (game files from the disc, generated C, objects) goes to `~/Library/Caches/wipeout-recomp`
-(`WIPEOUT_WORK=dir` to change), not here: this folder syncs. It can be deleted at any time; the next build makes it again.
-Unchanged steps are skipped. `tools/common.sh` holds what the scripts share, `CMakeLists.txt` the compiler options for both systems.
-Git's own data is in `~/Developer/wipeout.git` for the same reason.
+(`WIPEOUT_WORK=dir` to change), not here. It can be deleted at any time; the next build makes it again.
+Unchanged steps are skipped. `tools/common.sh` holds what the scripts share, `CMakeLists.txt` the compiler options for all three systems.
 
 A launch screen asks for the ratio: 4:3 (original), 16:9 or 16:10 (arrows + Enter, 1-3, mouse or gamepad).
 The same screen switches MetalFX upscaling on or off (up/down, M, click, or gamepad Y); both choices are remembered.
@@ -33,6 +33,20 @@ The same screen switches MetalFX upscaling on or off (up/down, M, click, or game
 | Fullscreen | Cmd+Enter | |
 
 Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
+
+## Track editor
+`Wipeout Track Editor.app` reshapes the original circuits or builds new ones, as `.wipetrack` documents (JSON). Originals are never changed.
+- 3D view: fly (W A S D, Q E, drag to look, Shift for speed, or a gamepad) or ride the lap at ship height. Map: drag points, double-click the road to add one. Strip below: heights.
+- The panel sets height, width, tilt, boost and weapon pads, the start line, and lists problems. Test Drive starts the game on the track; Esc ends it.
+- Test drives need the disc image inside `Wipeout.app`, beside the editor or anywhere macOS knows it.
+- Limits found by racing: 775 sections at most (777 ran, 790 hung while loading), and at least one section flagged as a jump, which the editor adds.
+- New circuits have one road: no forks or real jumps yet. Scenery is taken from the chosen style and bends along with the road, twice around on long circuits; bare stretches of the original (bridges, big drops) are skipped, and objects that would stand on the road are left out.
+- `tracks/Spa-Francorchamps.wipetrack`: the real circuit at about 170 game units per metre, true heights. Road line from the TUM racetrack database (LGPL) placed on the map with bacinger/f1-circuits (MIT), heights from the Walloon laser survey 2021-2022 (SPW).
+
+`editor/`: `GameData.swift` the game's file formats, `TrackModel.swift` document, track generator and checks, `Renderer.swift` Metal, `View3D.swift`, `MapView.swift`, `Editor.swift` and `App.swift` the interface,
+`TestDrive.swift` starts the engine, `SelfTest.swift` runs at every build (`--selftest export DIR FILE` writes the game files of a track and prints its slot).
+
+The engine options it uses: `--track DIR` takes track files from DIR instead of the disc's, `--drive TRACK[,PILOT[,TYPE]]` skips the menus (track 1-14, pilot 0-7, type 1 championship, 2 single race, 3 time trial) and quits after the race.
 
 ## Modern engine
 - Races run at 60 fps (the game's 30 Hz logic is untouched; every other picture is interpolated). Menus keep their original rate.
@@ -59,7 +73,15 @@ Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 `./play.sh` runs from the work folder: give it full paths for scripts and pictures.
 `WIPEOUT_CLASSIC=1` original renderer, `WIPEOUT_30=1` no 60 fps, `WIPEOUT_RUMBLE_LOG=1` prints rumble events, `WIPEOUT_VPAD=1` adds a fake pad.
 `--script FILE` replays `<ms> down|up KEY`, `<ms> shot out.bmp`, `<ms> peek HEXADDR`, `<ms> trace`, `<ms> pace x` (frame timing), `<ms> mshot out.bmp` (upscaled), `<ms> quit`.
+The game ends a race after two minutes without input: tap a key in long scripted races.
 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` runs headless; `WIPEOUT_AUDIO_DUMP=f` writes raw s16le 44.1 kHz stereo.
+
+## Linux
+`./linux.sh` makes `Wipeout-x86_64.AppImage`: one file for 64-bit Ubuntu 26.04 (or a Linux with glibc at least as new), game data and SDL3 included.
+It builds in a `linux/amd64` Docker container (`linux/Dockerfile`), so Docker must run; on an Apple silicon Mac: `colima start NAME --vm-type vz --vz-rosetta`.
+Saves go to `~/.local/share/Wipeout`. X11, Wayland and sound libraries are the desktop's own, loaded when the game starts.
+AppImages do not start under Rosetta until bytes 8-10 of a test copy are zeroed; real PCs are fine.
+Global names in `runtime/` must not match system functions: on Linux ours would replace them for every library.
 
 ## Windows
 `./win.sh` cross-compiles on the Mac (Homebrew `mingw-w64`; SDL3's MinGW files in `win/sdl3`) into `Wipeout for Windows/` and a zip of it, next to the Mac app:

@@ -1,6 +1,6 @@
 // SDL3 window, input, and scripted input for automated tests
 #include "rt.h"
-#ifdef _WIN32
+#ifndef __APPLE__
 #define SDL_MAIN_HANDLED
 #define FXNAME "2X RESOLUTION"
 #define FXKEY "2X RES"
@@ -20,7 +20,7 @@ static const struct { SDL_Scancode s; u16 x; } km[]={
  {SDL_SCANCODE_F1,59},{SDL_SCANCODE_F2,60},{SDL_SCANCODE_F3,61},{SDL_SCANCODE_F4,62},{SDL_SCANCODE_F5,63},{SDL_SCANCODE_F6,64},{SDL_SCANCODE_F7,65},{SDL_SCANCODE_F8,66},{SDL_SCANCODE_F9,67},{SDL_SCANCODE_F10,68},{SDL_SCANCODE_F11,87},{SDL_SCANCODE_F12,88},
  {SDL_SCANCODE_KP_7,71},{SDL_SCANCODE_KP_8,72},{SDL_SCANCODE_KP_9,73},{SDL_SCANCODE_KP_MINUS,74},{SDL_SCANCODE_KP_4,75},{SDL_SCANCODE_KP_5,76},{SDL_SCANCODE_KP_6,77},{SDL_SCANCODE_KP_PLUS,78},{SDL_SCANCODE_KP_1,79},{SDL_SCANCODE_KP_2,80},{SDL_SCANCODE_KP_3,81},{SDL_SCANCODE_KP_0,82},{SDL_SCANCODE_KP_PERIOD,83},
  {SDL_SCANCODE_UP,0x148},{SDL_SCANCODE_DOWN,0x150},{SDL_SCANCODE_LEFT,0x14b},{SDL_SCANCODE_RIGHT,0x14d},{SDL_SCANCODE_HOME,0x147},{SDL_SCANCODE_END,0x14f},{SDL_SCANCODE_PAGEUP,0x149},{SDL_SCANCODE_PAGEDOWN,0x151},{SDL_SCANCODE_INSERT,0x152},{SDL_SCANCODE_DELETE,0x153},{SDL_SCANCODE_RCTRL,0x11d},{SDL_SCANCODE_RALT,0x138},{SDL_SCANCODE_KP_ENTER,0x11c},{SDL_SCANCODE_KP_DIVIDE,0x135}};
-static void key(SDL_Scancode s,int down){ if(vid_43&&(s==SDL_SCANCODE_RETURN||s==SDL_SCANCODE_KP_ENTER||s==SDL_SCANCODE_SPACE))s=SDL_SCANCODE_ESCAPE; /* skip the intro */ for(unsigned i=0;i<sizeof km/sizeof*km;i++) if(km[i].s==s){ if(km[i].x&0x100)kbd_push(0xe0); kbd_push((km[i].x&0x7f)|(down?0:0x80)); } }
+static void key(SDL_Scancode s,int down){ if(drive_slot&&down&&s==SDL_SCANCODE_ESCAPE)quit_game(0); if(vid_43&&(s==SDL_SCANCODE_RETURN||s==SDL_SCANCODE_KP_ENTER||s==SDL_SCANCODE_SPACE))s=SDL_SCANCODE_ESCAPE; /* skip the intro */ for(unsigned i=0;i<sizeof km/sizeof*km;i++) if(km[i].s==s){ if(km[i].x&0x100)kbd_push(0xe0); kbd_push((km[i].x&0x7f)|(down?0:0x80)); } }
 // gamepad -> the game's default keys
 static void sc(int x,int down){ if(x&0x100)kbd_push(0xe0); kbd_push((u8)((x&0x7f)|(down?0:0x80))); }
 static bool SDLCALL vpad_rumble(void*u,Uint16 l,Uint16 h){ (void)u; static int n; if(n++<400)WARN("vpad rumble %d%% %d%%\n",l*100/65535,h*100/65535); return true; }
@@ -63,7 +63,7 @@ void vid_present(void){
     SDL_RenderPresent(ren);
 }
 void vid_init(void){
-    SDL_SetMainReady(); if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD)){WARN("SDL: %s\n",SDL_GetError());exit(1);}
+    SDL_SetMainReady(); SDL_SetAppMetadata("Wipeout","1.0","wipeout"); if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD)){WARN("SDL: %s\n",SDL_GetError());exit(1);}
     win=SDL_CreateWindow("Wipeout",960,720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY); ren=SDL_CreateRenderer(win,0); if(getenv("WIPEOUT_VPAD"))vpad(); if(!ren){WARN("SDL: %s\n",SDL_GetError());exit(1);}
     t0=now_ns();
     if(script_path){ FILE*f=fopen(script_path,"r"); if(!f){perror(script_path);exit(1);} evs=calloc(4096,sizeof*evs); char l[300]; while(nev<4096&&fgets(l,sizeof l,f)) if(sscanf(l,"%u %7s %199[^\n]",&evs[nev].ms,evs[nev].cmd,evs[nev].arg)>=2)nev++; fclose(f); }
