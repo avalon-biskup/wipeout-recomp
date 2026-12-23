@@ -1,13 +1,13 @@
 #!/bin/zsh
-# Cross-compile the Windows version on this Mac, into "Wipeout for Windows/" and a zip of it.
+# Cross-compile the Windows version on this Mac, into "Wipeout for Windows.zip".
 # Needs: Homebrew mingw-w64, and SDL3's MinGW development files unpacked in win/sdl3 (x86_64 part of SDL3-devel-3.4.18-mingw.tar.gz).
 set -e
 cd "${0:A:h}"; source tools/common.sh
-need_out; generate
+need_out _WINDOWS; generate
 B=$WORK/win
 cmake -S . -B $B -DGEN_DIR=$GEN -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
 cmake --build $B -j
-D="$OUT/Wipeout for Windows"; rm -rf $D; mkdir -p $D/CD $D/gen
+D="$WORK/package/Wipeout for Windows"; rm -rf $D; mkdir -p $D/CD $D/gen
 cp $B/Wipeout.exe win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt
 ditto $FILES $D/extracted; rm $D/extracted/.done; cp CD/WipeO.bin CD/WipeO.cue $D/CD/; cp $GEN/{game,movie}.bin $D/gen/
 cat > $D/README.txt <<R
@@ -21,5 +21,5 @@ Gamepads work, with rumble. Windows may warn that the program is not signed: Mor
 
 This folder contains the game itself: keep it to yourself.
 R
-rm -f "$D.zip"; ditto -c -k --keepParent $D "$D.zip"
-echo "built $D.zip"
+Z="$OUT/Wipeout for Windows.zip"; rm -f $Z; ditto -c -k --keepParent $D $Z
+echo "built $Z"

@@ -6,8 +6,9 @@ No x86 emulator is involved. You need your own disc image in `CD/`.
     ./build.sh     # extract + recompile + build
     ./play.sh      # run   (-v for a log)
     ./editor.sh   # build Wipeout Track Editor.app beside it (macOS 15 or later)
-    ./app.sh       # build /path/to/games/RECOMP/Wipeout.app (WIPEOUT_OUT=dir to change): standalone, game data included, icon from app/logo.webp
+    ./app.sh       # build Wipeout.app: standalone, game data included, icon from app/logo.webp
 
+Finished builds go to `/path/to/games/`: `RECOMP/Wipeout` (macOS), `RECOMP_LINUX` and `RECOMP_WINDOWS`; `WIPEOUT_OUT=dir` changes it.
 The app keeps its saves in `~/Library/Application Support/Wipeout`.
 
 Everything made by a build (game files from the disc, generated C, objects) goes to `~/Library/Caches/wipeout-recomp`
@@ -84,7 +85,7 @@ AppImages do not start under Rosetta until bytes 8-10 of a test copy are zeroed;
 Global names in `runtime/` must not match system functions: on Linux ours would replace them for every library.
 
 ## Windows
-`./win.sh` cross-compiles on the Mac (Homebrew `mingw-w64`; SDL3's MinGW files in `win/sdl3`) into `Wipeout for Windows/` and a zip of it, next to the Mac app:
+`./win.sh` cross-compiles on the Mac (Homebrew `mingw-w64`; SDL3's MinGW files in `win/sdl3`) into `Wipeout for Windows.zip`:
 `Wipeout.exe`, `SDL3.dll` and the game files, for 64-bit Windows 10 or 11. Saves go to `save/` beside the program, the log to `wipeout.log`.
 MetalFX is Mac-only: there the launcher's option is "2x resolution", scaled to the window by SDL.
 Windows-only code is in `runtime/win.c`; `runtime/port.h` lists what differs between the two systems.

@@ -3,7 +3,7 @@
 # Music comes from the Wipeout.app beside it. Custom tracks are .wipetrack documents.
 set -e
 cd "${0:A:h}"; source tools/common.sh
-need_out; ./build.sh
+need_out /Wipeout; ./build.sh
 X=$WORK/build/wipeout; E=$WORK/editor; mkdir -p $E
 min=15.0
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx$min editor/*.swift -o $E/editor

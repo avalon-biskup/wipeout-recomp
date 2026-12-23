@@ -28,7 +28,7 @@ Expected layout: `tools/` recompiler and analysis scripts, `runtime/` the native
 - The game data, `gen/`, `build/` and the app all contain copyrighted material: keep them in `.gitignore`, never upload or share them.
 - The original mode must stay faithful. Enhancements are options, and 4:3 plays as the original did.
 - Use git locally: commit after each step I confirm. Never push.
-- The project folder is in a synced drive: keep large outputs (apps, zips, memory dumps) out of it.
+- Projects live in `/path/to/games/RECOMP_SOURCE/<game>`: keep large outputs (apps, zips, memory dumps) out of it.
 - Anything worth reusing (disassembler helpers, test scripts) goes in `tools/`, not in scratch, which gets wiped.
 - The project path contains `@` and may contain spaces: quote paths. If the project was moved, delete `build/` (CMake caches absolute paths).
 
@@ -103,7 +103,7 @@ Only I can judge sound by ear, rumble, real gamepads and game feel. Say plainly 
 
 ## Mac app
 
-- Finished builds go to `/path/to/games/RECOMP` (`{{Game}}.app`, Windows builds in `{{Game}} for Windows/`), never into the project folder, which syncs to a synced drive. Let the build scripts take another place from an environment variable, and stop with a clear message if the drive is not connected.
+- Finished builds go to `/path/to/games/RECOMP` (macOS, `{{Game}}.app`), `/path/to/games/RECOMP_LINUX` (one AppImage) and `/path/to/games/RECOMP_WINDOWS` (one zip), never into the project folder. Let the build scripts take another place from an environment variable, and stop with a clear message if the drive is not connected.
 - Self-contained: bundle game data and libraries, no Homebrew paths left (`otool -L`). Sign it, then run `codesign --verify --deep --strict`.
 - Launch the packaged app itself, not only the build: missing data files show up there.
 - Icon: I provide the image. "For future builds" means do not rebuild now.

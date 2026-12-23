@@ -2,7 +2,7 @@
 # Build Wipeout.app: self-contained (game data, SDL3, icon). Saves go to ~/Library/Application Support/Wipeout.
 set -e
 cd "${0:A:h}"; source tools/common.sh
-need_out; ./build.sh
+need_out /Wipeout; ./build.sh
 X=$WORK/build/wipeout
 A="$OUT/Wipeout.app"; rm -rf "$A"; mkdir -p "$A"/Contents/{MacOS,Frameworks,Resources/CD}
 cp $X "$A"/Contents/MacOS/Wipeout
