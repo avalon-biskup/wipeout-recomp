@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Wipeout Track Editor
+Comment=Reshape Wipeout's circuits or build new ones
+Exec=editor %f
+Icon=wipeout
+Categories=Game;
+Terminal=false
+StartupWMClass=local.wipeout.trackeditor

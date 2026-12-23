@@ -47,6 +47,14 @@ Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 `editor/`: `GameData.swift` the game's file formats, `TrackModel.swift` document, track generator and checks, `Renderer.swift` Metal, `View3D.swift`, `MapView.swift`, `Editor.swift` and `App.swift` the interface,
 `TestDrive.swift` starts the engine, `SelfTest.swift` runs at every build (`--selftest export DIR FILE` writes the game files of a track and prints its slot).
 
+### Windows and Linux
+`./win.sh editor` makes `Wipeout Track Editor for Windows.zip`, `./linux.sh editor` makes `Wipeout_Track_Editor-x86_64.AppImage`. Both hold the engine, the game files and the disc image, so a test drive needs nothing else.
+It is a second program, in `editor-pc/` (C++, SDL3, OpenGL 3.2, Dear ImGui 1.92.9b in `editor-pc/imgui`), with the Mac editor's rules, checks and documents: `gamedata.cpp` file formats, `track.cpp` document, generator and checks,
+`render.cpp` 3D, `document.cpp` editing and undo, `main.cpp` interface, `drive.cpp` test drive, `selftest.cpp`. A change to `GameData.swift` or `TrackModel.swift` belongs in `gamedata.cpp` or `track.cpp` too:
+both editors must write the same files. To check, run `--selftest export DIR FILE` with each and compare (57 tracks were identical to the byte); `-ffp-contract=off` is part of that.
+Differences: Ctrl-drag for height (Option-drag on the Mac), saving is by hand, File > Open Example has the tracks of `tracks/`. Test drives save in `save/` beside the program on Windows and in `~/.local/share/Wipeout Track Editor/drive` on Linux.
+`--script FILE` replays input for tests (commands listed in `main.cpp`); `TRACKEDITOR_RES`, `TRACKEDITOR_ENGINE` and `TRACKEDITOR_SCALE` set the resource folder, engine and interface scale. It also builds on a Mac (`cmake -S editor-pc`), for quick tests.
+
 The engine options it uses: `--track DIR` takes track files from DIR instead of the disc's, `--drive TRACK[,PILOT[,TYPE]]` skips the menus (track 1-14, pilot 0-7, type 1 championship, 2 single race, 3 time trial) and quits after the race.
 
 ## Modern engine
