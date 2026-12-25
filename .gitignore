@@ -8,3 +8,5 @@ save/
 Wipeout for Windows/
 Wipeout for Windows.zip
 win/sdl3/
+# folders of this computer
+local.sh

@@ -8,7 +8,8 @@ No x86 emulator is involved. You need your own disc image in `CD/`.
     ./editor.sh   # build Wipeout Track Editor.app beside it (macOS 15 or later)
     ./app.sh       # build Wipeout.app: standalone, game data included, icon from app/logo.webp
 
-Finished builds go to `/path/to/games/`: `RECOMP/Wipeout` (macOS), `RECOMP_LINUX` and `RECOMP_WINDOWS`; `WIPEOUT_OUT=dir` changes it.
+Finished builds go to `RECOMP/Wipeout` (macOS), `RECOMP_LINUX` and `RECOMP_WINDOWS` in `~/Library/Caches/wipeout-recomp`.
+To choose another place, put `BUILDS=/path/to/RECOMP` in a file named `local.sh` here (not in git), or set `WIPEOUT_OUT=dir` for one build.
 The app keeps its saves in `~/Library/Application Support/Wipeout`.
 
 Everything made by a build (game files from the disc, generated C, objects) goes to `~/Library/Caches/wipeout-recomp`
