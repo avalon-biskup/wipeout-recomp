@@ -22,12 +22,24 @@ generate() {
   python3 tools/recomp.py $FILES/MOVIE.EXE $GEN
   print -r -- $key > $GEN/.key
 }
-# The programs a launcher accepts must be the ones the engine is made from.
-known_programs() {
-  local p; for p in WIPEGAME MOVIE; do grep -q $(shasum -a 256 $FILES/$p.EXE | cut -c1-64) $1 || { echo "$p.EXE is not the version $1 accepts"; exit 1; }; done
+known_programs() { known_program $FILES/WIPEGAME.EXE $1; known_program $FILES/MOVIE.EXE $1; }
+# Wipeout 2097 and XL (xl/): their programs come from the discs that local.sh names in DISC_2097 and DISC_XL (.zip, .bin or .iso).
+XL=$WORK/xl
+XL_GAMES=(2097 xl ati)
+generate_xl() {
+  local g disc key opt; for g in $XL_GAMES; do
+    disc=$DISC_2097; [[ $g == xl ]] && disc=$DISC_XL; opt=(); [[ $g == ati ]] && { disc=$DISC_ATI; opt=(--relocs); }
+    [[ -f $XL/$g.exe ]] || { [[ -f $disc ]] || { echo "set DISC_2097, DISC_XL and DISC_ATI in local.sh to the discs of Wipeout 2097, XL and the ATI 3D Rage edition"; exit 1; }; mkdir -p $XL; python3 -I xl/tools/program.py $disc $XL/$g.exe ${opt:+WIPEOUT/WIPEOUT.EXE}; }
+    known_program $XL/$g.exe launcher/GameData.swift launcher-pc/gamedata.cpp
+    key=$(shasum $XL/$g.exe xl/tools/{recomp,analyze}.py xl/games/$g.patches)
+    [[ -f $XL/gen-$g/.key && $(<$XL/gen-$g/.key) == $key ]] && continue
+    rm -rf $XL/gen-$g; mkdir -p $XL/gen-$g; python3 xl/tools/recomp.py $XL/$g.exe $XL/gen-$g $opt --patches xl/games/$g.patches >/dev/null; print -r -- $key > $XL/gen-$g/.key
+  done
 }
+# The programs a launcher accepts must be the ones the engine is made from: known_program FILE LAUNCHER_SOURCES...
+known_program() { local s=$(shasum -a 256 $1 | cut -c1-64) f; for f in ${@:2}; do grep -q $s $f || { echo "$1 is not the version $f accepts"; exit 1; }; done; }
 # What the Windows and Linux launcher needs beside it, into folder $1.
 launcher_files() {
   mkdir -p $1; cp launcher-pc/fonts/*.ttf $1/; cp launcher-pc/fonts/OFL.txt $1/Roboto-LICENSE.txt; cp launcher-pc/miniz/LICENSE $1/miniz-LICENSE.txt
-  sips -s format png app/header.jpg --out $1/header.png >/dev/null; sips -s format png -z 256 256 app/AppIcon.icns --out $1/icon.png >/dev/null
+  local h; for h in header header-2097 header-xl; do sips -s format png app/$h.jpg --out $1/$h.png >/dev/null; done; sips -s format png -z 256 256 app/AppIcon.icns --out $1/icon.png >/dev/null
 }

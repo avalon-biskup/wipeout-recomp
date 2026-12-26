@@ -33,11 +33,12 @@ static SDL_Gamepad*shaking;
 static void pad_rumble(SDL_Gamepad*g,u64 used){
     static u64 next; static Uint16 ol,oh; u64 t=now_ns(); if(t<next)return; next=t+16000000ull; float l=0,h=0; if(t-used<20000000000ull)rumble_mix(&l,&h);
     static u64 sent; if(g!=shaking){ if(shaking)SDL_RumbleGamepad(shaking,0,0,0); shaking=g; ol=oh=0; } Uint16 L=(Uint16)(l*65535),H=(Uint16)(h*65535); if(L==ol&&H==oh&&(!(L|H)||t-sent<100000000ull))return; sent=t; ol=L;oh=H; SDL_RumbleGamepad(g,L,H,L|H?250:0); }
+int pad_model;      // --controller: 0 any, -1 none, or one model (its maker's number << 16 | its own)
 // Every controller plays: the first in the list may be one that nobody holds. The motors are those of the last one used.
 static void pad_tick(void){
-    static u64 used,scan; static SDL_Gamepad*pads[8],*last; static u8 was[16]; u64 t=now_ns();
+    static u64 used,scan; static SDL_Gamepad*pads[8],*last; static u8 was[16]; u64 t=now_ns(); if(pad_model==-1)return;
     for(int i=0;i<8;i++) if(pads[i]&&!SDL_GamepadConnected(pads[i])){ if(last==pads[i])last=0; if(shaking==pads[i])shaking=0; SDL_CloseGamepad(pads[i]); pads[i]=0; }
-    if(t>=scan){ scan=t+1000000000ull; int n=0; SDL_JoystickID*id=SDL_GetGamepads(&n); for(int k=0;id&&k<n;k++) if(!SDL_GetGamepadFromID(id[k])) for(int i=0;i<8;i++) if(!pads[i]){ pads[i]=SDL_OpenGamepad(id[k]); if(pads[i])WARN("gamepad: %s\n",SDL_GetGamepadName(pads[i])); break; } SDL_free(id); }
+    if(t>=scan){ scan=t+1000000000ull; int n=0; SDL_JoystickID*id=SDL_GetGamepads(&n); for(int k=0;id&&k<n;k++) if(!SDL_GetGamepadFromID(id[k])&&(!pad_model||pad_model==(int)((u32)SDL_GetGamepadVendorForID(id[k])<<16|SDL_GetGamepadProductForID(id[k])))) for(int i=0;i<8;i++) if(!pads[i]){ pads[i]=SDL_OpenGamepad(id[k]); if(pads[i])WARN("gamepad: %s\n",SDL_GetGamepadName(pads[i])); break; } SDL_free(id); }
     static const u16 keys[]={0x14b,0x14d,0x148,0x150,29,56,15,44,45,28,1}; enum{N=sizeof keys/sizeof*keys}; u8 on[N]={0};
     for(int i=0;i<8;i++){ SDL_Gamepad*g=pads[i]; if(!g)continue; if(!last)last=g;
         #define B(b) SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_##b)

@@ -1,5 +1,6 @@
 #!/bin/zsh
-# tests/copies.sh DIR: right and wrong copies of the game in DIR, for the launcher tests: good-* must be taken, bad-* refused.
+# tests/copies.sh DIR: right and wrong copies of the games in DIR, for the launcher tests: good-* must be taken as Wipeout, 2097-*, xl-* and ati-* as those games, bad-* refused.
+# With REDUMP (local.sh) set to a folder of Redump's zips, these are tried too.
 set -e; o=${1:A}; cd "${0:A:h:h}"; source tools/common.sh; b=$DISC/WipeO.bin q=$DISC/WipeO.cue
 mkdir -p $o/{good-installed/WIPEOUT/cd,bad-files,bad-empty,bad-truncated,notes,redump,zip/eXoDOS/WipEout}
 cp -c $b $q $o/good-installed/WIPEOUT/cd/; cp -c $b $q $o/zip/eXoDOS/WipEout/; (cd $o/zip; zip -q0r "$o/good exodos (1995).zip" eXoDOS)
@@ -18,3 +19,14 @@ open(o+'/redump/Wipeout.cue','w',newline='').write(q)
 P
 mv $o/redump $o/good-redump
 rm -r $o/zip $o/notes
+# the later games: an installed folder, the same zipped, one that lacks what stays on the CD, and an .iso without music
+[[ -d $REDUMP ]] || exit 0
+mkdir $o/t; unzip -q "$REDUMP/WipEout 2097 (Europe).zip" '*Track 01).bin' -d $o/t; python3 -I tools/iso_extract.py $o/t/*.bin $o/2097-installed/Games/Wipeout >/dev/null
+rm $o/2097-installed/Games/Wipeout/*.SWP; (cd $o/2097-installed; zip -qr ../2097-installed.zip Games); mkdir $o/bad-small; cp $o/2097-installed/Games/Wipeout/D3D.EXE $o/bad-small/
+python3 - $o/t/*.bin $o/2097-plain.iso <<'P2'
+import sys
+f=open(sys.argv[1],'rb'); o=open(sys.argv[2],'wb')
+while r:=f.read(2352): o.write(r[24:2072])
+P2
+rm -r $o/t
+for f in $REDUMP/*.zip; do n=${f:t}; case $n in *Wip3out*) k=bad-;; *ATI*) k=ati-;; *2097*) k=2097-;; *XL*) k=xl-;; *) k=good-;; esac; ln -s $f "$o/$k$n"; done

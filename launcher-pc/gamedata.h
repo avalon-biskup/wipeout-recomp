@@ -1,4 +1,4 @@
-// The user's own copy of the game. The rules and texts are those of launcher/GameData.swift: a change there belongs here too.
+// The user's own copies of the games. The rules and texts are those of launcher/GameData.swift: a change there belongs here too.
 #pragma once
 #include <functional>
 #include <stdexcept>
@@ -8,12 +8,18 @@ struct ImportError : std::runtime_error { using std::runtime_error::runtime_erro
 namespace gamedata {
 /// Told how much is done, from 0 to 1; false stops the import.
 using Progress = std::function<bool(double)>;
-bool isReady(const std::string &support);
+enum Title { First, W2097, XL, ATI, Titles };        // ATI: the first game as made for ATI's 3D Rage cards, shown once its disc was added
+inline const char *const titles[Titles] = {"Wipeout", "Wipeout 2097", "Wipeout XL", "Wipeout 3D Rage"}, *const keys[Titles] = {"wipeout", "2097", "xl", "ati"};
+/// Where its copy and its saves are.
+std::string home(Title t, const std::string &support);
+bool isReady(Title t, const std::string &support);
+/// Wipeout 2097 and XL also run without: an .iso or an installed game has none.
+bool hasMusic(Title t, const std::string &support);
 /// What an import that was cut short left behind.
 void clean(const std::string &support);
-/// Finds the CD image in what was chosen (the image, an eXoDOS zip, a folder with the game installed) and copies it to `support` as the engine
-/// wants it: extracted/ and CD/. Nothing that works is replaced before the new copy is complete. Throws ImportError.
-void add(const std::string &chosen, const std::string &support, const Progress &progress);
+/// Finds the CD image in what was chosen (the image, a zip, a folder with the game installed), sees which game it is, and copies it to `support` as
+/// its engine wants it: extracted/ and CD/, or 2097/game, xl/game and ati/game. Nothing that works is replaced before the new copy is complete. Throws ImportError.
+Title add(const std::string &chosen, const std::string &support, const Progress &progress);
 std::string leaf(const std::string &path);
 std::string extension(const std::string &path);     // in lower case, without the dot
 bool isDirectory(const std::string &path);

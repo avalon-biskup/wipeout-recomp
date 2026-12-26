@@ -3,6 +3,7 @@
 #include <SDL3/SDL.h>
 #include <algorithm>
 #include <cstring>
+#include <map>
 #include <memory>
 #include <vector>
 using std::string, std::vector;
@@ -10,6 +11,10 @@ using std::string, std::vector;
 namespace {
 constexpr int SECTOR = 2352, CHUNK = SECTOR * 1024;
 const char *const programs[2][2] = {{"WIPEGAME.EXE", "b53eebe2b83a15e8bdbc4138919c3c53d7cf5216cf9600cd05f173126bfe565c"}, {"MOVIE.EXE", "de6520edc65a81b94c89e012f0ef6ec91c7e0edcc327fb2cbd4b954e23a47b68"}};
+const char *const windows[3] = {"a6dd82d06e79f16b2a49ef1d83b097ba973d6414ab15c77aaec128e9ad75a8cd", "f70b5caa39361cd73fbf4f26192f5fe38c9a1c4299bb3388f0334a2ec0b02efd",
+    "d2cf4adafab7707df827e936913ec3e68a4ea1b52df88b0ef16ac1358caed819"};     // D3D.EXE of Wipeout 2097 and XL, WIPEOUT.EXE of the ATI edition
+gamedata::Title later(const string &sum) { for (int k = 0; k < 3; k++) if (sum == windows[k]) return (gamedata::Title)(k + 1); return gamedata::First; }     // First: none of them
+const vector<string> needed[4] = {{"extracted/WIPEGAME.EXE", "extracted/MOVIE.EXE", "CD/WipeO.bin", "CD/WipeO.cue"}, {"game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"}, {"game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"}, {"game/WIPEOUT.EXE", "game/WIPEOUT/TRACK02/TRACK.TRV", "game/WIPEOUT/COMMON/ALLSH.PRM"}};
 const string noImage = "Wipeout checks for its original CD, so it needs the CD image with its music: a .cue file and its .bin.";
 struct Stopped : ImportError { Stopped() : ImportError("") {} };
 
@@ -65,13 +70,14 @@ string sha256(const string &d) {
 
 vector<string> words(const string &line) { vector<string> v; string w; for (char c : line + " ") if (c == ' ' || c == '\t' || c == '\r') { if (!w.empty()) v.push_back(w); w.clear(); } else w += c; return v; }
 
-/// A cue sheet and its files, read as one disc of 2352-byte sectors.
+/// A cue sheet and its files, read as one disc of 2352-byte sectors; or an .iso, which only has the files.
 struct Disc {
-    struct Part { string path; int start, sectors; }; struct Track { int number; bool audio; int start; }; struct Entry { string path; int sector, size; };
-    vector<Part> parts; vector<Track> tracks; std::unique_ptr<File> data;
+    struct Part { string path; int start, sectors; }; struct Track { int number; bool audio; int start, end = 0; }; struct Entry { string path; int sector, size; };
+    vector<Part> parts; vector<Track> tracks; std::unique_ptr<File> data; bool plain = false;     // plain: 2048 bytes a sector
 
     explicit Disc(const string &cue) {
-        string name = gamedata::leaf(cue), text = slurp(cue, 1 << 20), line; int end = 0; Track open{0, false, 0}; if (text.starts_with("\xef\xbb\xbf")) text.erase(0, 3);
+        if (gamedata::extension(cue) == "iso") { Sint64 n = sizeOf(cue); if (n <= 16 * 2048 || n > (Sint64)1 << 31) throw ImportError(q(gamedata::leaf(cue)) + " isn’t a CD-ROM image."); plain = true; parts.push_back({cue, 0, (int)(n / 2048)}); data = std::make_unique<File>(cue, "rb"); return; }
+        std::map<int, int> gaps; string name = gamedata::leaf(cue), text = slurp(cue, 1 << 20), line; int end = 0; Track open{0, false, 0}; if (text.starts_with("\xef\xbb\xbf")) text.erase(0, 3);
         for (char &c : text) if (c == '\r') c = '\n';
         for (char c : text + "\n") { if (c != '\n') { line += c; continue; }
             auto w = words(line); string l = line; line.clear(); if (w.empty()) continue; string key = upper(w[0]);
@@ -84,13 +90,15 @@ struct Disc {
                 int n = SDL_atoi(w[1].c_str()); if (n < 1 || n > 99) continue; string mode = upper(w[2]);
                 if (mode != "AUDIO" && !mode.ends_with("/2352")) throw ImportError(q(name) + " is a " + mode + " image, which the launcher can’t use. It needs a raw one (2352 bytes a sector).");
                 open = {n, mode == "AUDIO", 0};
-            } else if (key == "INDEX" && w.size() >= 3 && SDL_atoi(w[1].c_str()) == 1 && open.number && !parts.empty()) {
+            } else if (key == "INDEX" && w.size() >= 3 && SDL_atoi(w[1].c_str()) < 2 && open.number && !parts.empty()) {
                 int m, s, f; if (SDL_sscanf(w[2].c_str(), "%d:%d:%d", &m, &s, &f) != 3 || m < 0 || s < 0 || f < 0 || m > 99 || s > 99 || f > 99) continue;
-                tracks.push_back({open.number, open.audio, parts.back().start + (m * 60 + s) * 75 + f}); open.number = 0;
+                int at = parts.back().start + (m * 60 + s) * 75 + f; if (!SDL_atoi(w[1].c_str())) { gaps[open.number] = at; continue; }
+                tracks.push_back({open.number, open.audio, at}); open.number = 0;
             }
         }
         if (tracks.empty() || end <= 16) throw ImportError(q(name) + " doesn’t describe a CD.");
         for (auto &t : tracks) if (t.start >= end) throw ImportError(q(gamedata::leaf(parts[0].path)) + " is incomplete: it is shorter than " + q(name) + " says.");
+        for (size_t i = 0; i < tracks.size(); i++) if (i + 1 == tracks.size()) tracks[i].end = end; else { auto &n = tracks[i + 1]; auto g = gaps.find(n.number); tracks[i].end = g == gaps.end() ? n.start : std::min(g->second, n.start); }
         data = std::make_unique<File>(parts[0].path, "rb");
     }
     bool hasMusic() const { return tracks.size() > 1 && std::any_of(tracks.begin(), tracks.end(), [](auto &t) { return t.audio; }); }
@@ -102,7 +110,8 @@ struct Disc {
     }
     string read(int sector, int size) {
         ImportError bad(q(gamedata::leaf(parts[0].path)) + " is damaged or incomplete."); if (size < 0 || sector < 0) throw bad;
-        int count = (int)(((Sint64)size + 2047) / 2048); if ((Sint64)sector + count > parts[0].sectors || SDL_SeekIO(data->io, (Sint64)sector * SECTOR, SDL_IO_SEEK_SET) < 0) throw bad;
+        int count = (int)(((Sint64)size + 2047) / 2048); if ((Sint64)sector + count > parts[0].sectors || SDL_SeekIO(data->io, (Sint64)sector * (plain ? 2048 : SECTOR), SDL_IO_SEEK_SET) < 0) throw bad;
+        if (plain) { string d((size_t)size, 0); if (SDL_ReadIO(data->io, d.data(), d.size()) != d.size()) throw bad; return d; }
         string raw((size_t)count * SECTOR, 0), out; if (SDL_ReadIO(data->io, raw.data(), raw.size()) != raw.size()) throw bad; out.reserve((size_t)count * 2048);
         for (size_t i = 0; i < (size_t)count; i++) out.append(raw, i * SECTOR + (raw[i * SECTOR + 15] == 2 ? 24 : 16), 2048);
         out.resize((size_t)size); return out;
@@ -118,8 +127,19 @@ struct Disc {
             size_t n = (Uint8)d[p]; if (!n) { p = (p / 2048 + 1) * 2048; continue; } if (n < 34 || p + n > d.size() || 33 + (size_t)(Uint8)d[p + 32] > n) return;
             size_t e = p; p += n; string name = d.substr(e + 33, (Uint8)d[e + 32]); if (name.size() == 1 && name[0] < 2) continue;
             name = upper(name.substr(0, name.find(';'))); if (name.empty() || name[0] == '.' || std::any_of(name.begin(), name.end(), [](char c) { return (Uint8)c < 32 || strchr("/\\:*?\"<>|", c); })) continue;
-            if (d[e + 25] & 2) walk(d, e, path + name + "/", depth + 1, found); else found.push_back({path + name, u32(d, e + 2), u32(d, e + 10)});
+            if (d[e + 25] & 2) walk(d, e, path + name + "/", depth + 1, found); else if (!name.ends_with(".SWP")) /* 2097 and XL list their music again, as files that lie in the sound tracks */ found.push_back({path + name, u32(d, e + 2), u32(d, e + 10)});
         }
+    }
+    /// music/track02.cdda and so on: the sound alone, 44100 times a second two 16-bit numbers.
+    void writeMusic(const string &folder, const std::function<void(size_t)> &did) {
+        makeFolder(folder); vector<char> b(CHUNK);
+        for (auto &t : tracks) if (t.audio) {
+            char n[40]; SDL_snprintf(n, sizeof n, "/track%02d.cdda", t.number); File out(folder + n, "wb");
+            for (auto &p : parts) if (p.start < t.end && p.start + p.sectors > t.start) {
+                int from = std::max(t.start, p.start), to = std::min(t.end, p.start + p.sectors); File in(p.path, "rb"); SDL_SeekIO(in.io, (Sint64)(from - p.start) * SECTOR, SDL_IO_SEEK_SET);
+                for (Sint64 left = (Sint64)(to - from) * SECTOR; left;) { size_t k = (size_t)std::min<Sint64>(left, CHUNK); if (SDL_ReadIO(in.io, b.data(), k) != k) throw ImportError(q(gamedata::leaf(p.path)) + " can’t be read to its end."); out.write(b.data(), k); left -= (Sint64)k; did(k); }
+            }
+            out.finish(); }
     }
     double bytes() const { double n = 0; for (auto &p : parts) n += (double)p.sectors * SECTOR; return n; }
     /// CD/WipeO.bin and its cue sheet; a file for each track becomes one.
@@ -139,15 +159,16 @@ void unzip(const string &archive, const string &folder, const std::function<void
     z.m_pRead = [](void *u, mz_uint64 at, void *b, size_t n) -> size_t { auto io = (SDL_IOStream *)u; return SDL_SeekIO(io, (Sint64)at, SDL_IO_SEEK_SET) < 0 ? 0 : SDL_ReadIO(io, b, n); };
     Sint64 size = SDL_GetIOSize(in.io); if (size < 1 || !mz_zip_reader_init(&z, (mz_uint64)size, 0)) throw ImportError(q(name) + " can’t be unpacked: it is damaged, or not a .zip.");
     std::unique_ptr<mz_zip_archive, void (*)(mz_zip_archive *)> guard(&z, [](mz_zip_archive *a) { mz_zip_reader_end(a); });
-    vector<std::pair<mz_uint, string>> take; double all = 0, done = 0;
+    vector<std::pair<mz_uint, string>> take; double all = 0, done = 0; bool whole = false, sheet = false;      // whole: a zipped installation of 2097 or XL, which has no CD image
+    for (mz_uint i = 0, n = mz_zip_reader_get_num_files(&z); i < n; i++) { mz_zip_archive_file_stat s; if (!mz_zip_reader_file_stat(&z, i, &s)) continue; string p = s.m_filename; whole |= upper(gamedata::leaf(p)) == "D3D.EXE"; sheet |= gamedata::extension(p) == "cue"; } whole &= !sheet;
     for (mz_uint i = 0, n = mz_zip_reader_get_num_files(&z); i < n; i++) {
         mz_zip_archive_file_stat s; if (!mz_zip_reader_file_stat(&z, i, &s) || s.m_is_directory) continue;
-        string p = s.m_filename, e = gamedata::extension(p), up = upper(gamedata::leaf(p)); if (e != "cue" && e != "bin" && e != "img" && e != "iso" && up != "WIPEGAME.EXE") continue;
+        string p = s.m_filename, e = gamedata::extension(p), up = upper(gamedata::leaf(p)); if (!whole && e != "cue" && e != "bin" && e != "img" && e != "iso" && up != "WIPEGAME.EXE") continue;
         for (char &c : p) if (c == '\\') c = '/'; else if ((Uint8)c < 32 || strchr(":*?\"<>|", c)) c = '_';
         if (p[0] == '/' || ("/" + p + "/").find("/../") != string::npos) throw ImportError(q(name) + " can’t be unpacked: it has unsafe paths.");
         if (s.m_is_encrypted) throw ImportError(q(name) + " is locked with a password. Unpack it first, then choose the folder.");
         if (!s.m_is_supported) throw ImportError(q(name) + " is packed in a way the launcher can’t read. Unpack it first, then choose the folder.");
-        if (e != "cue" && e != "bin" && e != "img") { File f(folder + "/" + gamedata::leaf(p), "wb"); continue; }     // its name is enough
+        if (up == "WIPEGAME.EXE") { File f(folder + "/" + gamedata::leaf(p), "wb"); continue; }     // its name is enough
         take.push_back({i, p}); all += (double)s.m_uncomp_size;
     }
     for (auto &[i, p] : take) {
@@ -159,37 +180,59 @@ void unzip(const string &archive, const string &folder, const std::function<void
     }
 }
 
-struct Search { vector<string> cues; string other; bool game = false; };
+struct Search { vector<string> cues, isos, installed; string other; bool game = false; };
 void search(const string &folder, int depth, Search &s, const std::function<void()> &tick) {
     tick(); for (auto &n : names(folder)) {
         if (n[0] == '.' || n.starts_with("import-")) continue; string p = folder + "/" + n, e = gamedata::extension(n);
         if (gamedata::isDirectory(p)) { if (depth < 6) search(p, depth + 1, s, tick); }
-        else if (e == "cue") s.cues.push_back(p); else if (e == "iso" || e == "bin" || e == "img") { if (s.other.empty()) s.other = n; } else if (upper(n) == "WIPEGAME.EXE") s.game = true;
+        else if (e == "cue") s.cues.push_back(p); else if (e == "iso") s.isos.push_back(p); else if (e == "bin" || e == "img") { if (s.other.empty()) s.other = n; } else if (upper(n) == "WIPEGAME.EXE") s.game = true; else if (upper(n) == "D3D.EXE" || upper(n) == "WIPEOUT.EXE") s.installed.push_back(folder);
     }
 }
 
-struct Found { std::unique_ptr<Disc> disc; vector<Disc::Entry> files; };
+struct Found { gamedata::Title title; std::unique_ptr<Disc> disc; vector<Disc::Entry> files; string folder; };       // a disc, or the folder of an installed game
+/// The path of a file whose name may be in other letters; empty: not there.
+string inside(const string &folder, const string &path) { string at = folder, part; for (char c : path + "/") { if (c != '/') { part += c; continue; } string hit; for (auto &n : names(at)) if (upper(n) == part) hit = n; if (hit.empty()) return ""; at += "/" + hit; part.clear(); } return at; }
+
+/// Which game a disc has; `c` is what the user knows it by.
+gamedata::Title identify(Disc &disc, vector<Disc::Entry> &files, const string &c) {
+    auto file = [&](const string &n) { return std::find_if(files.begin(), files.end(), [&](auto &e) { return e.path == n; }); };
+    if (file("WIPEGAME.EXE") != files.end()) {
+        for (auto &[program, sum] : programs) if (auto e = file(program); e == files.end() || sha256(disc.read(e->sector, e->size)) != sum)
+            throw ImportError(c + " is another version of Wipeout (" + program + " differs). This launcher only runs the version it was built from.");
+        if (!disc.hasMusic()) throw ImportError(c + " has no music tracks. " + noImage); return gamedata::First; }
+    if (auto e = file("D3D.EXE"); e != files.end()) {
+        auto t = later(sha256(disc.read(e->sector, e->size)));
+        if (t == gamedata::First) throw ImportError(c + " is another version of Wipeout 2097 or XL (D3D.EXE differs). This launcher only runs the versions it was built from.");
+        for (auto &n : needed[t]) if (file(n.substr(5)) == files.end()) throw ImportError(c + " is damaged or incomplete."); return t; }
+    if (auto e = file("WIPEOUT/WIPEOUT.EXE"); e != files.end()) {
+        if (later(sha256(disc.read(e->sector, e->size))) != gamedata::ATI) throw ImportError(c + " is another version of Wipeout’s ATI 3D Rage edition (WIPEOUT.EXE differs). This launcher only runs the version it was built from.");
+        for (auto &n : needed[gamedata::ATI]) if (file("WIPEOUT/" + n.substr(5)) == files.end()) throw ImportError(c + " is damaged or incomplete.");
+        std::erase_if(files, [](auto &x) { return !x.path.starts_with("WIPEOUT/"); }); for (auto &x : files) x.path.erase(0, 8); return gamedata::ATI; }     // the rest of that disc is its installer
+    for (auto &e : files) if (e.path.starts_with("CORPORAT/")) throw ImportError(c + " is the press CD of Wip3out: pictures, music and texts for magazines, without the game.");
+    throw ImportError(c + " isn’t a CD of Wipeout, Wipeout 2097 or Wipeout XL.");
+}
 Found findDisc(const string &place, const string &name, const std::function<void()> &tick) {
     Search s;
     if (gamedata::isDirectory(place)) search(place, 0, s, tick);
     else if (!isFile(place)) throw ImportError(q(name) + " isn’t there any more.");
     else if (gamedata::extension(place) == "cue") s.cues = {place};
     else { // the image itself: the cue sheet beside it
-        s.other = gamedata::leaf(place); string d = parent(place);
+        if (gamedata::extension(place) == "iso") s.isos = {place}; s.other = gamedata::leaf(place); string d = parent(place);
         for (auto &n : names(d)) if (gamedata::extension(n) == "cue") { string text; try { text = lower(slurp(d + "/" + n, 1 << 20)); } catch (ImportError &) {} if (stem(n) == stem(place) || text.find(lower(s.other)) != string::npos) s.cues.push_back(d + "/" + n); }
     }
-    string why;
+    string why; s.cues.insert(s.cues.end(), s.isos.begin(), s.isos.end());
     for (auto &cue : s.cues) try {
-        tick(); Found f{std::make_unique<Disc>(cue), {}}; f.files = f.disc->files(); string c = q(gamedata::leaf(cue)); auto file = [&](const char *n) { return std::find_if(f.files.begin(), f.files.end(), [&](auto &e) { return e.path == n; }); };
-        if (file("WIPEGAME.EXE") == f.files.end()) throw ImportError(c + " isn’t the Wipeout CD.");
-        for (auto &[program, sum] : programs) if (auto e = file(program); e == f.files.end() || sha256(f.disc->read(e->sector, e->size)) != sum)
-            throw ImportError(c + " is another version of Wipeout (" + program + " differs). This launcher only runs the version it was built from.");
-        if (!f.disc->hasMusic()) throw ImportError(c + " has no music tracks. " + noImage);
-        return f;
+        tick(); Found f{gamedata::First, std::make_unique<Disc>(cue), {}, ""}; f.files = f.disc->files(); f.title = identify(*f.disc, f.files, q(gamedata::leaf(cue))); return f;
+    } catch (Stopped &) { throw; } catch (ImportError &e) { if (why.empty()) why = e.what(); }
+    for (auto &folder : s.installed) try {
+        tick(); string p = inside(folder, "D3D.EXE"); bool old = p.empty(); auto t = later(sha256(slurp(old ? inside(folder, "WIPEOUT.EXE") : p, 1 << 24))); if (t == gamedata::First && old) continue;       // some other program
+        if (t == gamedata::First) throw ImportError(q(name) + " has another version of Wipeout 2097 or XL (D3D.EXE differs). This launcher only runs the versions it was built from.");
+        for (auto &n : needed[t]) if (inside(folder, n.substr(5)).empty()) throw ImportError(q(name) + " is a small installation of " + gamedata::titles[t] + ", which reads the rest from its CD. Choose the CD image instead.");
+        return Found{t, nullptr, {}, folder};
     } catch (Stopped &) { throw; } catch (ImportError &e) { if (why.empty()) why = e.what(); }
     if (!why.empty()) throw ImportError(why);
-    if (!s.other.empty()) throw ImportError(q(s.other) + " has no .cue file with it. " + noImage);
-    throw ImportError((s.game ? q(name) + " has the game, but not its CD. " : "There is no Wipeout CD image in " + q(name) + ". ") + noImage);
+    if (!s.other.empty()) throw ImportError(q(s.other) + " has no .cue file with it. A CD image is a .cue file and its .bin.");
+    throw ImportError(s.game ? q(name) + " has the game, but not its CD. " + noImage : "There is no CD image of Wipeout, Wipeout 2097 or Wipeout XL in " + q(name) + ".");
 }
 }
 
@@ -197,10 +240,18 @@ namespace gamedata {
 string leaf(const string &path) { string p = path; while (p.size() > 1 && slash(p) == p.size() - 1) p.pop_back(); size_t s = slash(p); return s == string::npos || p.size() == 1 ? p : p.substr(s + 1); }
 string extension(const string &path) { string n = leaf(path); size_t d = n.rfind('.'); return d == string::npos ? "" : lower(n.substr(d + 1)); }
 bool isDirectory(const string &p) { SDL_PathInfo i; return SDL_GetPathInfo(p.c_str(), &i) && i.type == SDL_PATHTYPE_DIRECTORY; }
-bool isReady(const string &support) { for (auto f : {"extracted/WIPEGAME.EXE", "extracted/MOVIE.EXE", "CD/WipeO.bin", "CD/WipeO.cue"}) if (!isFile(support + "/" + f)) return false; return true; }
+string home(Title t, const string &support) { return t == First ? support : support + "/" + keys[t]; }
+bool isReady(Title t, const string &support) { for (auto &f : needed[t]) if (!isFile(home(t, support) + "/" + f)) return false; return true; }
+bool hasMusic(Title t, const string &support) { return t == First || isFile(home(t, support) + "/game/music/track02.cdda"); }
 void clean(const string &support) { for (auto &n : names(support)) if (n.starts_with("import-")) removeAll(support + "/" + n); }
 
-void add(const string &chosen, const string &support, const Progress &progress) {
+static void copyTree(const string &from, const string &to, const std::function<void(size_t)> &did) {       // with the names in capitals, as on the discs
+    makeFolder(to); vector<char> b(CHUNK);
+    for (auto &n : names(from)) { string f = from + "/" + n, t = to + "/" + (lower(n) == "music" || gamedata::extension(n) == "cdda" ? lower(n) : upper(n)); if (isDirectory(f)) { copyTree(f, t, did); continue; }
+        File in(f, "rb"), out(t, "wb"); while (size_t k = SDL_ReadIO(in.io, b.data(), b.size())) { out.write(b.data(), k); did(k); } out.finish(); }
+}
+
+Title add(const string &chosen, const string &support, const Progress &progress) {
     string name = leaf(chosen), e = extension(chosen), work = support + "/import-" + std::to_string(SDL_GetTicksNS()), place = chosen; double from = 0;
     auto tell = [&](double x) { if (!progress(x)) throw Stopped(); };
     makeFolder(work); struct Clean { const string &p; ~Clean() { removeAll(p); } } cleaner{work};
@@ -209,11 +260,15 @@ void add(const string &chosen, const string &support, const Progress &progress) 
         if (e == "zip") { place = work + "/archive"; makeFolder(place); from = .6; unzip(chosen, place, [&](double x) { tell(x * .6); }); }
     }
     Found f = findDisc(place, name, [&] { tell(from); });
-    double all = f.disc->bytes(), done = 0; for (auto &x : f.files) all += x.size; auto did = [&](size_t n) { done += (double)n; tell(from + (1 - from) * std::min(1., done / all)); };
-    for (auto &x : f.files) { string to = work + "/extracted/" + x.path, d = f.disc->read(x.sector, x.size); makeFolder(parent(to)); File out(to, "wb"); out.write(d.data(), d.size()); out.finish(); did(d.size()); }
-    f.disc->write(work + "/CD", did); f.disc.reset();
-    for (string n : {"extracted", "CD"}) { // links to the disc inside an older AppImage, or an earlier copy
-        removeAll(support + "/" + n); if (!SDL_RenamePath((work + "/" + n).c_str(), (support + "/" + n).c_str())) throw ImportError("The copy can’t be put in place: " + string(SDL_GetError()) + ".");
+    bool first = f.title == First; string at = home(f.title, support), into = work + (first ? "/extracted" : "/game"); double all = f.disc ? f.disc->bytes() : 1.5e8, done = 0; for (auto &x : f.files) all += x.size;
+    auto did = [&](size_t n) { done += (double)n; tell(from + (1 - from) * std::min(1., done / all)); };
+    for (auto &x : f.files) { string to = into + "/" + x.path, d = f.disc->read(x.sector, x.size); makeFolder(parent(to)); File out(to, "wb"); out.write(d.data(), d.size()); out.finish(); did(d.size()); }
+    if (!f.disc) copyTree(f.folder, into, did); else if (first) f.disc->write(work + "/CD", did); else if (f.disc->hasMusic()) f.disc->writeMusic(into + "/music", did);
+    if (!first && isDirectory(at + "/game/music") && !isDirectory(into + "/music")) copyTree(at + "/game/music", into + "/music", did);     // a copy without the music leaves the music that is there already
+    f.disc.reset(); makeFolder(at);
+    for (string n : first ? vector<string>{"extracted", "CD"} : vector<string>{"game"}) { // links to the disc inside an older AppImage, or an earlier copy
+        removeAll(at + "/" + n); if (!SDL_RenamePath((work + "/" + n).c_str(), (at + "/" + n).c_str())) throw ImportError("The copy can’t be put in place: " + string(SDL_GetError()) + ".");
     }
+    return f.title;
 }
 }

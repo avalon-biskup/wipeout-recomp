@@ -1,4 +1,4 @@
-// Draws the launcher into one picture (stb_truetype, from editor-pc/imgui): no toolkit is needed on the computer. Coordinates are in units of the 740 x 716 window.
+// Draws the launcher into one picture (stb_truetype, from editor-pc/imgui): no toolkit is needed on the computer. Coordinates are in units of the 740 x 752 window.
 #pragma once
 #include <SDL3/SDL.h>
 #include <algorithm>

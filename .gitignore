@@ -5,6 +5,7 @@ gen/
 build/
 save/
 .DS_Store
+__pycache__/
 Wipeout for Windows/
 Wipeout for Windows.zip
 win/sdl3/

@@ -3,7 +3,7 @@ import SwiftUI
 enum Look {
     static let background = Color(red: 0.07, green: 0.03, blue: 0.13)
     static let accent = Color(red: 0.90, green: 0.14, blue: 0.12)
-    static let width: CGFloat = 740, header: CGFloat = 460
+    static let width: CGFloat = 740, header: CGFloat = 416
 }
 
 #if !LAUNCHER_TEST
@@ -43,6 +43,7 @@ struct LauncherView: View {
         VStack(spacing: 0) {
             header
             VStack(spacing: 18) {
+                titles
                 HStack(alignment: .top, spacing: 36) { display; graphics }
                 footer
             }
@@ -56,6 +57,8 @@ struct LauncherView: View {
         .tint(Look.accent)
         .ignoresSafeArea()
         .onChange(of: game.settings) { game.saveSettings() }
+        .onChange(of: game.settings.title) { game.error = nil; game.checkFiles() }
+        .onAppear { game.watchControllers() }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
             game.use(url)
@@ -65,13 +68,21 @@ struct LauncherView: View {
     }
 
     private var header: some View {
-        Image(nsImage: NSImage(named: "header.jpg") ?? NSApp.applicationIconImage)
+        Image(nsImage: NSImage(named: [.wipeout, .ati].contains(game.settings.title) ? "header.jpg" : "header-\(game.settings.title.rawValue).jpg") ?? NSApp.applicationIconImage)
             .resizable().interpolation(.high).aspectRatio(contentMode: .fill)
             .frame(width: Look.width, height: Look.header).clipped()
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.clear, Look.background], startPoint: .top, endPoint: .bottom).frame(height: 70)
             }
-            .accessibilityLabel("Wipeout")
+            .accessibilityLabel(game.settings.title.name)
+    }
+
+    private var titles: some View {
+        Picker("Game", selection: $game.settings.title) {
+            ForEach(game.titles) { Text($0.name).tag($0) }
+        }
+        .pickerStyle(.segmented).controlSize(.large).labelsHidden()
+        .disabled(game.isAdding)
     }
 
     private var display: some View {
@@ -83,14 +94,19 @@ struct LauncherView: View {
                 }.pickerStyle(.segmented)
             }
             Row("Picture shape") {
-                Picker("Picture shape", selection: Binding(get: { game.settings.shape }, set: { game.settings.reshape($0) })) {
+                Picker("Picture shape", selection: Binding(get: { game.settings.title == .ati ? .classic : game.settings.shape }, set: { game.settings.reshape($0) })) {
                     ForEach(Shape.shown) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented)
+                }.pickerStyle(.segmented).disabled(game.settings.title == .ati)
             }
             Row("Window size") {
                 Picker("Window size", selection: $game.settings.windowSize) {
                     ForEach(game.settings.shape.sizes) { Text($0.label).tag($0) }
                 }.disabled(game.settings.fullscreen)
+            }
+            Row("Controller") {
+                Picker("Controller", selection: $game.settings.controller) {
+                    ForEach(game.controllerChoices) { c in Text(game.isConnected(c) ? c.name : c.name + " (off)").tag(c) }
+                }
             }
             Row("Play the intro film") { Toggle("Play the intro film", isOn: $game.settings.intro).toggleStyle(.switch) }
         }
@@ -98,13 +114,21 @@ struct LauncherView: View {
 
     private var graphics: some View {
         Group("Graphics") {
-            Row("Enhanced 3D") { Toggle("Enhanced 3D", isOn: $game.settings.enhanced).toggleStyle(.switch) }
-                .help("Draws the track about three times further, without gaps or warped textures")
-            Row("MetalFX upscaling") {
-                Toggle("MetalFX upscaling", isOn: $game.settings.upscaling).toggleStyle(.switch)
-                    .disabled(!Launcher.canUpscale || !game.settings.enhanced)
-            }.help("Draws races at twice the resolution, then sharpens them to your screen")
-            Row("60 frames a second") { Toggle("60 frames a second", isOn: $game.settings.smooth).toggleStyle(.switch) }
+            if game.settings.title == .wipeout {
+                Row("Enhanced 3D") { Toggle("Enhanced 3D", isOn: $game.settings.enhanced).toggleStyle(.switch) }
+                    .help("Draws the track about three times further, without gaps or warped textures")
+                Row("MetalFX upscaling") {
+                    Toggle("MetalFX upscaling", isOn: $game.settings.upscaling).toggleStyle(.switch)
+                        .disabled(!Launcher.canUpscale || !game.settings.enhanced)
+                }.help("Draws races at twice the resolution, then sharpens them to your screen")
+                Row("60 frames a second") { Toggle("60 frames a second", isOn: $game.settings.smooth).toggleStyle(.switch) }
+            } else {
+                Row("High resolution") { Toggle("High resolution", isOn: $game.settings.sharp).toggleStyle(.switch) }
+                Row("Smooth textures") { Toggle("Smooth textures", isOn: $game.settings.smoothTextures).toggleStyle(.switch) }
+                Row("Brightness") {
+                    Picker("Brightness", selection: $game.settings.light) { ForEach(Light.allCases) { Text($0.label).tag($0) } }
+                }
+            }
             Text(note).font(.callout).foregroundStyle(.secondary)
                 .frame(maxWidth: .infinity, minHeight: 34, alignment: .topLeading)
                 .fixedSize(horizontal: false, vertical: true)
@@ -113,6 +137,10 @@ struct LauncherView: View {
 
     private var note: String {
         let s = game.settings
+        if s.title != .wipeout {
+            return (s.sharp ? "The 3D is drawn at four times the original resolution. " : "The original 640 × 480. ")
+                + (s.title == .ati ? "This edition only draws a 4:3 picture." : s.shape == .classic ? "Wider pictures show more of the track." : "The wide picture shows more of the track.")
+        }
         return (s.enhanced ? "Tracks are visible much further ahead. " : "The original 3D of 1995, with its short view. ")
             + (s.smooth ? "Races run at 60 frames a second." : "Races run at the original 30.")
     }
@@ -124,11 +152,11 @@ struct LauncherView: View {
                     Text(error).font(.callout).foregroundStyle(Color(red: 1, green: 0.6, blue: 0.5))
                 } else {
                     switch game.files {
-                    case .ready: Text("Ready to play").font(.callout)
+                    case .ready: Text(game.hasMusic ? "Ready to play" : "Ready to play, without music: only a CD image with a .cue has it.").font(.callout)
                     case .adding(let name): Text("Copying the game from “\(name)”…").font(.callout)
                     case .missing:
-                        Text("Wipeout needs your copy of the game").font(.callout.weight(.semibold))
-                        Text("The CD image (.cue and .bin), the eXoDOS .zip, or the folder where it is installed. Choose it, or drop it here. This is only asked once.")
+                        Text("\(game.settings.title.name) needs your copy of the game").font(.callout.weight(.semibold))
+                        Text((game.settings.title == .wipeout ? "The CD image (.cue and .bin), a .zip of it such as eXoDOS or Redump, or the folder where it is installed." : "The CD image (.cue and .bin, or .iso), a .zip of it such as Redump, or the folder where it is installed.") + " Choose it, or drop it here. This is only asked once.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
                 }
