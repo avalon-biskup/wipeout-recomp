@@ -13,7 +13,7 @@ if [[ $1 == editor ]]; then # the engine sits elsewhere, so that it does not tak
   cp editor-pc/ui.ttf $A/usr/share/wipeout/; cp editor-pc/ui-LICENSE.txt $A/usr/share/wipeout/; cp tracks/*.wipetrack $A/usr/share/wipeout/examples/; cp editor-pc/imgui/LICENSE.txt $A/usr/share/wipeout/ImGui-LICENSE.txt
   WIPEOUT_FILES=/w/extracted e/editor --selftest; echo "editor needs: $(ldd e/editor | awk '{print $1}' | xargs)"
 else
-  for g in 2097 xl ati; do cmake -S xl -B x$g -G Ninja -DGAME=$g -DGEN_DIR=/w/gen-$g >/dev/null; built x$g; cp x$g/wipeout-$g $A/usr/bin/; done
+  for g in 2097 xl; do cmake -S xl -B x$g -G Ninja -DGAME=$g -DGEN_DIR=/w/gen-$g >/dev/null; built x$g; cp x$g/wipeout-$g $A/usr/bin/; done
   run=launcher; cmake -S launcher-pc -B l -G Ninja >/dev/null; built l; cp l/launcher $A/usr/bin/; cp -r launcher $S/; cp linux/wipeout.desktop $A/; echo "launcher needs: $(ldd l/launcher | awk '{print $1}' | xargs)"
   if [[ $1 == test ]]; then cp l/launcher-test $A/usr/bin/; cmake -E tar cf /t.tar AppDir; cat /t.tar >&3; exit; fi # tests/launcher-pc.sh
 fi

@@ -3,8 +3,7 @@
 # linux: Docker as for linux.sh; OUT must be a folder it can see (on a Mac: in your home folder). windows: win.sh first; needs CrossOver.
 set -e; o=${2:A}; cd "${0:A:h:h}"; source tools/common.sh; [[ ! -e $o ]] || { echo "$o exists already"; exit 1; }
 mkdir -p $o; tests/copies.sh $o/in; script(){ printf '3000 down Return\n3100 up Return\n12000 shot %s/a.bmp\n20000 shot %s/b.bmp\n21000 quit x\n' $1 $1 > $o/script
-  printf '7000 key Return\n9000 key Return\n10000 shot %s/xl-a.bmp\n11000 key Return\n17000 key S 4000\n20000 shot %s/xl-b.bmp\n20500 quit\n' $1 $1 > $o/script-xl
-  printf '9000 key Return\n11000 key Return\n13000 key Return\n15000 key Return\n17000 key Return\n19000 shot %s/ati-a.bmp\n19500 key Return\n25000 key Left_Ctrl 9000\n33000 shot %s/ati-b.bmp\n34000 quit\n' $1 $1 > $o/script-ati; }
+  printf '7000 key Return\n9000 key Return\n10000 shot %s/xl-a.bmp\n11000 key Return\n17000 key S 4000\n20000 shot %s/xl-b.bmp\n20500 quit\n' $1 $1 > $o/script-xl; }
 if [[ $1 == linux ]]; then
   for f in $o/in/*.zip(N@); do [[ $f == *"(Alt"* ]] && rm $f || { cp -L $f $f.new; mv $f.new $f; }; done     # Docker cannot follow the links
   script /o; for f in $o/script-*; do awk '{$1 *= 3; if ($2 == "key" && $4) $4 *= 3; print}' $f > $f.new; mv $f.new $f; done     # emulated, the later games are slow

@@ -34,16 +34,15 @@ cat > $D/README.txt <<R
 Wipeout (DOS, 1995), Wipeout 2097 and Wipeout XL (Windows, 1997), recompiled for 64-bit Windows 10 or 11.
 
 Unpack the whole folder to a place of your own (not Program Files), then start Wipeout.exe.
-Choose one of the three games at the top. The first time, each asks for your copy of it: the CD image (.cue with its .bin), a .zip
+Choose the game at the top; Wipeout 2097 and Wipeout XL are the same game, and either will do. The first time, each asks for your copy of it: the CD image (.cue with its .bin), a .zip
 of it such as Redump's or eXoDOS's, or the folder where the game is installed. Choose it, or drop it on the window. It is copied into
 this folder (about 550 MB a game). The first Wipeout checks for its original CD with its music, so an .iso or the game's files alone
 are not enough; 2097 and XL also run from those, but without music. 2097 and XL need OpenGL 3.2.
 
 If you had the earlier version: unpack this one over it, or copy its "save", "extracted" and "CD" folders here.
-The first game's edition for ATI 3D Rage cards also works: once you have added that disc, it shows as a fourth game (4:3 picture only).
 Settings and the first game's saves are in the "save" folder, the others' in "2097\save" and "xl\save"; the log is wipeout.log.
 First game: thrust is Shift (or Ctrl), fire Alt, airbrakes Z and X, view Tab, pause P. 2097 and XL: their Options menu shows and
-changes the keys. ATI edition: as the first game, but thrust is Ctrl only. Alt+Enter: full screen. Gamepads work; the launcher lets you pick one. Windows may warn that the program is not signed: More info, then Run anyway.
+changes the keys. Alt+Enter: full screen. Gamepads work; the launcher lets you pick one. Windows may warn that the program is not signed: More info, then Run anyway.
 R
 fi
 Z="$OUT/$N for Windows.zip"; rm -f $Z; ditto -c -k --norsrc --noextattr --keepParent $D $Z

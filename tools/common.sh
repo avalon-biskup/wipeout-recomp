@@ -25,15 +25,15 @@ generate() {
 known_programs() { known_program $FILES/WIPEGAME.EXE $1; known_program $FILES/MOVIE.EXE $1; }
 # Wipeout 2097 and XL (xl/): their programs come from the discs that local.sh names in DISC_2097 and DISC_XL (.zip, .bin or .iso).
 XL=$WORK/xl
-XL_GAMES=(2097 xl ati)
+XL_GAMES=(2097 xl)
 generate_xl() {
-  local g disc key opt; for g in $XL_GAMES; do
-    disc=$DISC_2097; [[ $g == xl ]] && disc=$DISC_XL; opt=(); [[ $g == ati ]] && { disc=$DISC_ATI; opt=(--relocs); }
-    [[ -f $XL/$g.exe ]] || { [[ -f $disc ]] || { echo "set DISC_2097, DISC_XL and DISC_ATI in local.sh to the discs of Wipeout 2097, XL and the ATI 3D Rage edition"; exit 1; }; mkdir -p $XL; python3 -I xl/tools/program.py $disc $XL/$g.exe ${opt:+WIPEOUT/WIPEOUT.EXE}; }
+  local g disc key; for g in $XL_GAMES; do
+    disc=$DISC_2097; [[ $g == xl ]] && disc=$DISC_XL;
+    [[ -f $XL/$g.exe ]] || { [[ -f $disc ]] || { echo "set DISC_2097 and DISC_XL in local.sh to the discs of Wipeout 2097 and XL"; exit 1; }; mkdir -p $XL; python3 -I xl/tools/program.py $disc $XL/$g.exe; }
     known_program $XL/$g.exe launcher/GameData.swift launcher-pc/gamedata.cpp
     key=$(shasum $XL/$g.exe xl/tools/{recomp,analyze}.py xl/games/$g.patches)
     [[ -f $XL/gen-$g/.key && $(<$XL/gen-$g/.key) == $key ]] && continue
-    rm -rf $XL/gen-$g; mkdir -p $XL/gen-$g; python3 xl/tools/recomp.py $XL/$g.exe $XL/gen-$g $opt --patches xl/games/$g.patches >/dev/null; print -r -- $key > $XL/gen-$g/.key
+    rm -rf $XL/gen-$g; mkdir -p $XL/gen-$g; python3 xl/tools/recomp.py $XL/$g.exe $XL/gen-$g --patches xl/games/$g.patches >/dev/null; print -r -- $key > $XL/gen-$g/.key
   done
 }
 # The programs a launcher accepts must be the ones the engine is made from: known_program FILE LAUNCHER_SOURCES...

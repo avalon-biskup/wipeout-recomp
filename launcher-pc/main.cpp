@@ -10,7 +10,7 @@
 using std::string, std::vector, std::min, std::max;
 
 constexpr int W = 740, H = 752, HEAD = 416, ROWS = 14;
-enum Id { None, Title0, Title1, Title2, Title3, Window, Full, Shape0, Shape1, Shape2, SizeMenu, ControlMenu, Intro, Enhanced, Double, Smooth, Sharp, Soft, LightMenu, Choose, Saves, Play, Count };
+enum Id { None, Title0, Title1, Window, Full, Shape0, Shape1, Shape2, SizeMenu, ControlMenu, Intro, Enhanced, Double, Smooth, Sharp, Soft, LightMenu, Choose, Saves, Play, Count };
 constexpr Color back{18, 8, 33}, accent{230, 36, 31}, soft{52, 38, 72}, line{88, 72, 112}, white{243, 240, 248}, grey{176, 167, 192}, warm{255, 153, 128}, faint{120, 108, 138};
 static Launcher *L; static SDL_Window *win; static SDL_Renderer *ren; static SDL_Texture *tex; static SDL_Surface *header[gamedata::Titles]; static Canvas can; static string resources; static Uint32 CHOSEN;
 static int focus = Play, pressed, hover; static bool keys, dirty = true; static vector<SDL_Gamepad *> pads;
@@ -19,13 +19,13 @@ static struct { bool open = false; string here; vector<string> items; size_t fol
 
 static bool isSwitch(int id) { return id == Intro || (id >= Enhanced && id <= Soft); }
 static bool isMenu(int id) { return id == SizeMenu || id == ControlMenu || id == LightMenu; }
-static bool visible(int id) { if (id == Title3) return L->rage; if (id >= Enhanced && id <= LightMenu && (id <= Smooth) != (L->settings.title == gamedata::First)) return false; return id == Saves || id == Play ? L->ready() : id != Choose || L->files != Launcher::Adding; }
-static bool enabled(int id) { return id && visible(id) && !(id <= Title3 && L->files == Launcher::Adding) && !(id == SizeMenu && L->settings.fullscreen) && !(id >= Shape0 && id <= Shape2 && L->settings.title == gamedata::ATI) && !(id == Double && !L->settings.enhanced); }
+static bool visible(int id) { if (id >= Enhanced && id <= LightMenu && (id <= Smooth) != (L->settings.title == gamedata::First)) return false; return id == Saves || id == Play ? L->ready() : id != Choose || L->files != Launcher::Adding; }
+static bool enabled(int id) { return id && visible(id) && !(id <= Title1 && L->files == Launcher::Adding) && !(id == SizeMenu && L->settings.fullscreen) && !(id == Double && !L->settings.enhanced); }
 static int first() { return L->ready() ? Play : Choose; }
 static double rowY(int n) { return 504 + n * 34; }
 static Rect place(int id) {
     switch (id) {
-    case Title0: case Title1: case Title2: case Title3: return {(L->rage ? 143 : 200) + (id - Title0) * 114., 426, 112, 29};
+    case Title0: return {217, 426, 112, 29}; case Title1: return {331, 426, 192, 29};
     case Window: return {182, rowY(0), 84, 27}; case Full: return {268, rowY(0), 84, 27};
     case Shape0: case Shape1: case Shape2: return {182 + (id - Shape0) * 57.33, rowY(1), 55.33, 27};
     case SizeMenu: return {182, rowY(2), 170, 27}; case ControlMenu: return {182, rowY(3), 170, 27}; case Intro: return {307, rowY(4), 45, 27};
@@ -54,8 +54,8 @@ static void footer() {
         int p = SDL_GetAtomicInt(&L->permille); can.text("Copying the game from “" + L->adding + "”… " + std::to_string(p / 10) + "%", {24, 690, w, 20}, 13.5, white);
         can.box({24, 718, W - 48, 6}, 3, soft); if (p) can.box({24, 718, max(6., (W - 48) * p / 1000.), 6}, 3, accent);
     } else if (!L->error.empty()) can.wrapped(L->error, {24, 680, w, 64}, 12, warm);
-    else if (L->ready()) { if (L->hasMusic()) can.text("Ready to play", {24, 701, w, 20}, 13.5, white); else can.wrapped("Ready to play, without music: only a CD image with a .cue has it.", {24, 694, w, 34}, 12.5, white); }
-    else { can.text(string(gamedata::titles[L->settings.title]) + " needs your copy of the game", {24, 680, w, 20}, 13.5, white, Bold); can.wrapped(string(L->settings.title == gamedata::First ? "The CD image (.cue and .bin), a .zip of it such as eXoDOS or Redump," : "The CD image (.cue and .bin, or .iso), a .zip of it such as Redump,") + " or the folder where it is installed. Choose it, or drop it here. This is only asked once.", {24, 700, w, 46}, 11.5, grey); }
+    else if (L->ready()) { if (L->hasMusic()) can.text(L->settings.title == gamedata::First ? string("Ready to play") : string(gamedata::titles[L->settings.title]) + " is ready to play", {24, 701, w, 20}, 13.5, white); else can.wrapped("Ready to play, without music: only a CD image with a .cue has it.", {24, 694, w, 34}, 12.5, white); }
+    else { can.text(string(L->settings.title == gamedata::First ? gamedata::titles[0] : gamedata::both) + " needs your copy of the game", {24, 680, w, 20}, 13.5, white, Bold); can.wrapped(string(L->settings.title == gamedata::First ? "The CD image (.cue and .bin), a .zip of it such as eXoDOS or Redump," : "The CD image (.cue and .bin, or .iso), a .zip of it such as Redump,") + " or the folder where it is installed. Choose it, or drop it here. This is only asked once.", {24, 700, w, 46}, 11.5, grey); }
 }
 static void paint() {
     const Settings &s = L->settings; static vector<Uint32> empty; static int ew, eh, et;     // the picture takes the longest: kept until the size changes
@@ -70,8 +70,8 @@ static void paint() {
             bool on = id == Intro ? s.intro : id == Enhanced ? s.enhanced : id == Double ? s.doubled && s.enhanced : id == Smooth ? s.smooth : id == Sharp ? s.sharp : s.soft; Rect q{r.x + 3, r.y + 2.5, 42, 22}; Color f = off ? Color{32, 21, 48} : on ? accent : soft; if (over) f = f.times(1.15f);
             can.box(q, 11, f); if (!on) can.box(q, 11, line, 1); can.box({on ? q.x + 23 : q.x + 3, q.y + 3, 16, 16}, 8, off ? faint : white); if (ring) can.box(q.in(-3), 14, white, 1.5); continue; }
         if (isMenu(id)) { button(r, "", false, off, down, over || menu.of == id, ring, 12.5, Normal); Color ink = off ? faint : white; can.text(id == SizeMenu ? s.window.label() : id == LightMenu ? lights[s.light].second : controllerName(), {r.x + 12, r.y, r.w - 36, r.h}, 12.5, ink); double cx = r.x + r.w - 15, cy = r.y + r.h / 2; can.stroke(cx - 4, cy - 2, cx, cy + 2, 1.5, ink); can.stroke(cx, cy + 2, cx + 4, cy - 2, 1.5, ink); continue; }
-        bool on = id <= Title3 ? s.title == id - Title0 : id == Window ? !s.fullscreen : id == Full ? s.fullscreen : id >= Shape0 && id <= Shape2 ? (s.title == gamedata::ATI ? 0 : s.shape) == id - Shape0 : id == Play || (id == Choose && !L->ready());
-        string t = id <= Title3 ? gamedata::titles[id - Title0] : id == Window ? "Window" : id == Full ? "Full screen" : id >= Shape0 && id <= Shape2 ? shapes[id - Shape0] : id == Play ? "Play" : id == Saves ? "Show Saves" : L->ready() ? "Change Data…" : "Choose Game Data…";
+        bool on = id <= Title1 ? (s.title != gamedata::First) == (id == Title1) : id == Window ? !s.fullscreen : id == Full ? s.fullscreen : id >= Shape0 && id <= Shape2 ? s.shape == id - Shape0 : id == Play || (id == Choose && !L->ready());
+        string t = id == Title0 ? gamedata::titles[0] : id == Title1 ? gamedata::both : id == Window ? "Window" : id == Full ? "Full screen" : id >= Shape0 && id <= Shape2 ? shapes[id - Shape0] : id == Play ? "Play" : id == Saves ? "Show Saves" : L->ready() ? "Change Data…" : "Choose Game Data…";
         button(r, t, on, off, down, over, ring, id >= Choose ? 13.5 : 12.5, id == Play ? Bold : Normal);
     }
     if (menu.of) { auto v = menuItems(); Rect a = menuRow(0), m{a.x - 4, a.y - 4, a.w + 8, a.h * (double)v.size() + 8}; can.box(m, 7, soft); can.box(m, 7, line, 1); double pad = isMenu(menu.of) ? 24 : 12; string now = menu.of == SizeMenu ? s.window.label() : menu.of == LightMenu ? lights[s.light].second : menu.of == ControlMenu ? controllerName() : "";
@@ -112,7 +112,7 @@ static void pick(int i) { int of = menu.of; menu.of = 0; auto c = L->settings.ch
 static void command(int id) {
     Settings &s = L->settings; if (L->game || !enabled(id)) return;
     switch (id) {
-    case Title0: case Title1: case Title2: case Title3: s.title = (gamedata::Title)(id - Title0); L->error.clear(); L->look(); break;
+    case Title0: case Title1: s.title = id == Title0 ? gamedata::First : s.release; L->error.clear(); L->look(); break;
     case Window: case Full: s.fullscreen = id == Full; break;
     case Shape0: case Shape1: case Shape2: s.reshape(id - Shape0); break;
     case Intro: s.intro = !s.intro; break; case Enhanced: s.enhanced = !s.enhanced; break; case Double: s.doubled = !s.doubled; break; case Smooth: s.smooth = !s.smooth; break; case Sharp: s.sharp = !s.sharp; break; case Soft: s.soft = !s.soft; break;
@@ -121,7 +121,7 @@ static void command(int id) {
     case Play: if (L->play()) SDL_HideWindow(win); refresh(); return; }
     L->save(); refresh();
 }
-static int group(int id) { return id <= Title3 ? 4 : id <= Full ? 1 : id <= Shape2 ? 2 : id >= Choose ? 3 : 10 + id; }
+static int group(int id) { return id <= Title1 ? 4 : id <= Full ? 1 : id <= Shape2 ? 2 : id >= Choose ? 3 : 10 + id; }
 static void key(SDL_Keycode k, bool shift) {
     dirty = true; bool go = k == SDLK_RETURN || k == SDLK_KP_ENTER, act = go || k == SDLK_SPACE; int step = k == SDLK_DOWN || k == SDLK_RIGHT ? 1 : k == SDLK_UP || k == SDLK_LEFT ? -1 : 0;
     if (browser.open) {
@@ -189,7 +189,7 @@ static bool openWindow() {
     x11_errors();
 #endif
     if (!can.fonts[0].load(resources + "Roboto-Regular.ttf") || !can.fonts[1].load(resources + "Roboto-Bold.ttf")) return fail("Files of the launcher are missing. Unpack the whole folder, then start Wipeout from there.");
-    const char *h[] = {"header.png", "header-2097.png", "header-xl.png", "header.png"}; for (int i = 0; i < gamedata::Titles; i++) if (SDL_Surface *p = SDL_LoadPNG((resources + h[i]).c_str())) { header[i] = SDL_ConvertSurface(p, SDL_PIXELFORMAT_RGB24); SDL_DestroySurface(p); }
+    const char *h[] = {"header.png", "header-2097.png", "header-xl.png"}; for (int i = 0; i < gamedata::Titles; i++) if (SDL_Surface *p = SDL_LoadPNG((resources + h[i]).c_str())) { header[i] = SDL_ConvertSurface(p, SDL_PIXELFORMAT_RGB24); SDL_DestroySurface(p); }
     SDL_DisplayID d = SDL_GetPrimaryDisplay(); double k = max(1.f, SDL_GetDisplayContentScale(d)); SDL_Rect u; if (SDL_GetDisplayUsableBounds(d, &u) && u.h > 300) { screen = u; k = min(k, min((u.h - 48) / (double)H, u.w / (double)W)); }    // less on a display too low for the whole window
     win = SDL_CreateWindow("Wipeout", (int)lround(W * k), (int)lround(H * k), SDL_WINDOW_HIGH_PIXEL_DENSITY | SDL_WINDOW_HIDDEN); if (win) ren = SDL_CreateRenderer(win, nullptr); if (win && !ren) ren = SDL_CreateRenderer(win, "software"); if (!ren) return fail(string("no window (") + SDL_GetError() + ")");
     if (SDL_Surface *i = SDL_LoadPNG((resources + "icon.png").c_str())) { SDL_SetWindowIcon(win, i); SDL_DestroySurface(i); } return true;

@@ -11,10 +11,9 @@ using std::string, std::vector;
 namespace {
 constexpr int SECTOR = 2352, CHUNK = SECTOR * 1024;
 const char *const programs[2][2] = {{"WIPEGAME.EXE", "b53eebe2b83a15e8bdbc4138919c3c53d7cf5216cf9600cd05f173126bfe565c"}, {"MOVIE.EXE", "de6520edc65a81b94c89e012f0ef6ec91c7e0edcc327fb2cbd4b954e23a47b68"}};
-const char *const windows[3] = {"a6dd82d06e79f16b2a49ef1d83b097ba973d6414ab15c77aaec128e9ad75a8cd", "f70b5caa39361cd73fbf4f26192f5fe38c9a1c4299bb3388f0334a2ec0b02efd",
-    "d2cf4adafab7707df827e936913ec3e68a4ea1b52df88b0ef16ac1358caed819"};     // D3D.EXE of Wipeout 2097 and XL, WIPEOUT.EXE of the ATI edition
-gamedata::Title later(const string &sum) { for (int k = 0; k < 3; k++) if (sum == windows[k]) return (gamedata::Title)(k + 1); return gamedata::First; }     // First: none of them
-const vector<string> needed[4] = {{"extracted/WIPEGAME.EXE", "extracted/MOVIE.EXE", "CD/WipeO.bin", "CD/WipeO.cue"}, {"game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"}, {"game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"}, {"game/WIPEOUT.EXE", "game/WIPEOUT/TRACK02/TRACK.TRV", "game/WIPEOUT/COMMON/ALLSH.PRM"}};
+const char *const windows[2] = {"a6dd82d06e79f16b2a49ef1d83b097ba973d6414ab15c77aaec128e9ad75a8cd", "f70b5caa39361cd73fbf4f26192f5fe38c9a1c4299bb3388f0334a2ec0b02efd"};     // D3D.EXE of Wipeout 2097 and XL
+gamedata::Title later(const string &sum) { for (int k = 0; k < 2; k++) if (sum == windows[k]) return (gamedata::Title)(k + 1); return gamedata::First; }     // First: none of them
+const vector<string> needed[3] = {{"extracted/WIPEGAME.EXE", "extracted/MOVIE.EXE", "CD/WipeO.bin", "CD/WipeO.cue"}, {"game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"}, {"game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"}};
 const string noImage = "Wipeout checks for its original CD, so it needs the CD image with its music: a .cue file and its .bin.";
 struct Stopped : ImportError { Stopped() : ImportError("") {} };
 
@@ -185,7 +184,7 @@ void search(const string &folder, int depth, Search &s, const std::function<void
     tick(); for (auto &n : names(folder)) {
         if (n[0] == '.' || n.starts_with("import-")) continue; string p = folder + "/" + n, e = gamedata::extension(n);
         if (gamedata::isDirectory(p)) { if (depth < 6) search(p, depth + 1, s, tick); }
-        else if (e == "cue") s.cues.push_back(p); else if (e == "iso") s.isos.push_back(p); else if (e == "bin" || e == "img") { if (s.other.empty()) s.other = n; } else if (upper(n) == "WIPEGAME.EXE") s.game = true; else if (upper(n) == "D3D.EXE" || upper(n) == "WIPEOUT.EXE") s.installed.push_back(folder);
+        else if (e == "cue") s.cues.push_back(p); else if (e == "iso") s.isos.push_back(p); else if (e == "bin" || e == "img") { if (s.other.empty()) s.other = n; } else if (upper(n) == "WIPEGAME.EXE") s.game = true; else if (upper(n) == "D3D.EXE") s.installed.push_back(folder);
     }
 }
 
@@ -204,10 +203,7 @@ gamedata::Title identify(Disc &disc, vector<Disc::Entry> &files, const string &c
         auto t = later(sha256(disc.read(e->sector, e->size)));
         if (t == gamedata::First) throw ImportError(c + " is another version of Wipeout 2097 or XL (D3D.EXE differs). This launcher only runs the versions it was built from.");
         for (auto &n : needed[t]) if (file(n.substr(5)) == files.end()) throw ImportError(c + " is damaged or incomplete."); return t; }
-    if (auto e = file("WIPEOUT/WIPEOUT.EXE"); e != files.end()) {
-        if (later(sha256(disc.read(e->sector, e->size))) != gamedata::ATI) throw ImportError(c + " is another version of Wipeout’s ATI 3D Rage edition (WIPEOUT.EXE differs). This launcher only runs the version it was built from.");
-        for (auto &n : needed[gamedata::ATI]) if (file("WIPEOUT/" + n.substr(5)) == files.end()) throw ImportError(c + " is damaged or incomplete.");
-        std::erase_if(files, [](auto &x) { return !x.path.starts_with("WIPEOUT/"); }); for (auto &x : files) x.path.erase(0, 8); return gamedata::ATI; }     // the rest of that disc is its installer
+    if (file("ATISETUP.EXE") != files.end()) throw ImportError(c + " is the ATI 3D Rage edition of Wipeout, another program than this launcher runs. Any other Wipeout CD works.");
     for (auto &e : files) if (e.path.starts_with("CORPORAT/")) throw ImportError(c + " is the press CD of Wip3out: pictures, music and texts for magazines, without the game.");
     throw ImportError(c + " isn’t a CD of Wipeout, Wipeout 2097 or Wipeout XL.");
 }
@@ -225,7 +221,7 @@ Found findDisc(const string &place, const string &name, const std::function<void
         tick(); Found f{gamedata::First, std::make_unique<Disc>(cue), {}, ""}; f.files = f.disc->files(); f.title = identify(*f.disc, f.files, q(gamedata::leaf(cue))); return f;
     } catch (Stopped &) { throw; } catch (ImportError &e) { if (why.empty()) why = e.what(); }
     for (auto &folder : s.installed) try {
-        tick(); string p = inside(folder, "D3D.EXE"); bool old = p.empty(); auto t = later(sha256(slurp(old ? inside(folder, "WIPEOUT.EXE") : p, 1 << 24))); if (t == gamedata::First && old) continue;       // some other program
+        tick(); auto t = later(sha256(slurp(inside(folder, "D3D.EXE"), 1 << 24)));
         if (t == gamedata::First) throw ImportError(q(name) + " has another version of Wipeout 2097 or XL (D3D.EXE differs). This launcher only runs the versions it was built from.");
         for (auto &n : needed[t]) if (inside(folder, n.substr(5)).empty()) throw ImportError(q(name) + " is a small installation of " + gamedata::titles[t] + ", which reads the rest from its CD. Choose the CD image instead.");
         return Found{t, nullptr, {}, folder};

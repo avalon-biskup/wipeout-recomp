@@ -1,11 +1,11 @@
 # Wipeout, Wipeout 2097 and Wipeout XL: static recompilation
 
-One launcher for three games: Wipeout (DOS, 1995), Wipeout 2097 and Wipeout XL (Windows, 1997). It also runs the first game's edition for ATI 3D Rage cards, for those who have that disc.
-The first game is described from here on; the others are in `xl/`, see "Wipeout 2097, XL and the ATI edition".
+One launcher for Wipeout (DOS, 1995) and Wipeout 2097 / Wipeout XL (Windows, 1997: one game, sold under two names).
+The first game is described from here on; the others are in `xl/`, see "Wipeout 2097 and XL".
 
 Translates `WIPEGAME.EXE` and the intro player `MOVIE.EXE` (32-bit Watcom/DOS4GW) to C and compiles it natively against a small SDL3 runtime.
 No x86 emulator is involved. You need your own disc image, `WipeO.bin` and `WipeO.cue`, in `CD/` or in the folder that `DISC=/path` names in `local.sh`.
-`app.sh`, `win.sh` and `linux.sh` also build the other games, from the discs that `DISC_2097`, `DISC_XL` and `DISC_ATI` name there (a Redump `.zip`, the `.bin` of track 1, or an `.iso`).
+`app.sh`, `win.sh` and `linux.sh` also build the other games, from the discs that `DISC_2097` and `DISC_XL` name there (a Redump `.zip`, the `.bin` of track 1, or an `.iso`).
 
     ./build.sh     # extract + recompile + build
     ./play.sh      # run   (-v for a log)
@@ -21,10 +21,11 @@ Everything made by a build (game files from the disc, generated C, objects) goes
 Unchanged steps are skipped. `tools/common.sh` holds what the scripts share, `CMakeLists.txt` the compiler options for all three systems.
 
 ## Mac launcher
-`Wipeout.app` opens a launcher (SwiftUI, `launcher/`): one of the three games, window or full screen, picture shape and window size, intro film, enhanced or original 3D, MetalFX, 60 or 30 frames a second, and the controller to play with (any, one model, or none). It comes back after the game.
+`Wipeout.app` opens a launcher (SwiftUI, `launcher/`): the game, window or full screen, picture shape and window size, intro film, enhanced or original 3D, MetalFX, 60 or 30 frames a second, and the controller to play with (any, one model, or none). It comes back after the game.
 - The first time it asks for your copy of the game: the CD image (`.cue` with its `.bin`, one file or one for each track), the eXoDOS `.zip` (`.7z` and `.rar` work too), or the folder where the game is installed. Choose it or drop it on the window; File > Choose Game Data changes it.
 - It looks for the CD image in there and copies it to `~/Library/Application Support/Wipeout` (`CD/`, and the disc's files in `extracted/`, about 550 MB). The game checks for its original CD at startup, music tracks included, so an `.iso` or the game's files alone are refused, and so is any other version of the game. 2097 and XL accept those too, without music.
-- All the PC discs that Redump lists were tried: Wipeout (Europe, Alt, Alt 2, USA, and the ATI 3D Rage edition), 2097 (Europe, Alt, Alt 2, Alt 3) and XL (USA, Alt). "Wip3out (Press CD)" has no game on it, and the launcher says so.
+- All the PC discs that Redump lists were tried: Wipeout (Europe, Alt, Alt 2, USA), 2097 (Europe, Alt, Alt 2, Alt 3) and XL (USA, Alt). "Wip3out (Press CD)" has no game on it, and the ATI 3D Rage edition of Wipeout is another program: the launcher refuses both and says why.
+- 2097 and XL are one entry, which starts the program of the copy you added (the last one, if you added both). Each keeps its own saves.
 - It starts `Contents/MacOS/engine` with `--ratio`, `--metalfx`, `--controller`, `--window WxH` or `--fullscreen`, `--intro` or `--no-intro`, and `WIPEOUT_30` or `WIPEOUT_CLASSIC` in the environment. The log is `~/Library/Logs/Wipeout/game.log`.
 - `tests/launcher.sh APP OUT` checks it unseen: wrong and right copies, settings, and a race started through it.
 
@@ -54,13 +55,13 @@ The same screen switches MetalFX upscaling on or off (up/down, M, click, or game
 
 Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 
-## Wipeout 2097, XL and the ATI edition
-`xl/` translates their Windows programs (`D3D.EXE`; `WIPEOUT.EXE` for the ATI edition) and runs them on a small stand-in for Windows, DirectDraw, Direct3D and ATI's 3D library, drawn with OpenGL 3.2.
+## Wipeout 2097 and XL
+`xl/` translates their Windows programs (`D3D.EXE`) and runs them on a small stand-in for Windows, DirectDraw and Direct3D, drawn with OpenGL 3.2.
 - `tools/program.py` takes the program out of a disc, `tools/analyze.py` finds its functions, `tools/recomp.py` writes the C, `tools/look.py` disassembles for reading. `games/NAME.h` and `NAME.patches` hold what differs between the games.
 - `runtime/`: `main.c` options and memory, `kernel.c` Windows and files, `ddraw.c` DirectDraw and Direct3D, `ati.c` all that only the ATI edition uses, `gl.c` drawing, `video.c` window, keys and pictures, `pad.c` controllers, `sound.c` effects and CD music, `movie.c` films (MPEG sound by `minimp3/`, CC0).
-- Each game keeps `game/` and `save/` in `2097/`, `xl/` or `ati/` of the launcher's data folder.
+- Each game keeps `game/` and `save/` in `2097/` or `xl/` of the launcher's data folder.
 - `--root DIR --save DIR` say where; `--ratio`, `--scale N`, `--sharp`, `--light PERCENT`, `--controller ID`, `--window WxH`, `--fullscreen`, `--no-intro`; `--script FILE` replays `<ms> key NAME [ms]`, `pad ...`, `shot FILE`, `quit`; `-v` logs, `-v -v` logs every call.
-- The ATI edition only draws a 4:3 picture: the game itself leaves out what lies beyond. It is played with Ctrl thrust, Alt fire, Z and X airbrakes, Tab view, P pause.
+- `ati.c`, `games/ati.*` and `GAME_ATI` are for the ATI 3D Rage edition of the first game. It runs, but no script builds it and the launcher does not take it.
 
 ## Track editor
 `Wipeout Track Editor.app` reshapes the original circuits or builds new ones, as `.wipetrack` documents (JSON). Originals are never changed.

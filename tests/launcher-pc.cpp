@@ -27,8 +27,9 @@ int main(int ac, char **av) {
     for (auto &g : good) { for (auto f : {"/CD/WipeO.bin", "/CD/WipeO.cue"}) SDL_RemovePath((L->support + f).c_str()); L->look(); CHECK(!L->ready()); add(copies + "/" + g); CHECK(L->ready() && L->error.empty()); CHECK(tree(files, L->support + "/extracted") > 100 && (g.find("(E") != string::npos || g.find("(U") != string::npos || same(bin, L->support + "/CD/WipeO.bin"))); }     // (Redump's sound starts some samples earlier or later)
     add(copies + "/bad-notes.zip"); CHECK(L->ready() && !L->error.empty()); L->error.clear(); CHECK(list(L->support, "import-").empty());
     for (int t = 1; t < gamedata::Titles; t++) { // the later games: each copy is recognised while another game is shown
-        auto v = list(copies, (string(gamedata::keys[t]) + "-").c_str()); if (t == gamedata::ATI) CHECK(!visible(Title3)); else { click(place(Title0 + t)); CHECK(L->settings.title == t && !L->ready()); } if (t == 1 && !v.empty()) snap("5missing2097");
-        for (auto &g : v) { SDL_RemovePath((L->support + "/" + gamedata::keys[t] + (t == gamedata::ATI ? "/game/WIPEOUT.EXE" : "/game/D3D.EXE")).c_str()); click(place(Title0)); CHECK(L->ready()); add(copies + "/" + g); CHECK(L->error.empty() && L->settings.title == t && L->ready());
+        auto v = list(copies, (string(gamedata::keys[t]) + "-").c_str()); click(place(Title1)); CHECK(L->settings.title == 1 && L->ready() == (t == 2));     // XL: the entry has 2097 already
+        if (t == 1 && !v.empty()) snap("5missing2097");
+        for (auto &g : v) { SDL_RemovePath((L->support + "/" + gamedata::keys[t] + "/game/D3D.EXE").c_str()); click(place(Title0)); CHECK(L->ready()); add(copies + "/" + g); CHECK(L->error.empty() && L->settings.title == t && L->ready());
             if (g.find('(') != string::npos) CHECK(L->hasMusic()); if (g == "2097-plain.iso" && !L->hasMusic()) snap("5nomusic"); } }
     click(place(Title0)); CHECK(L->ready());
     click(place(Shape0)); CHECK(L->settings.window == (Size{960, 720})); click(place(Enhanced)); CHECK(!enabled(Double)); snap("6classic"); puts(joined().c_str()); click(place(Enhanced));
@@ -38,9 +39,9 @@ int main(int ac, char **av) {
     puts(joined().c_str()); fflush(stdout); pad(SDL_GAMEPAD_BUTTON_START); CHECK(L->game); while (L->game) { SDL_Delay(50); tick(); } printf("%s\n", readText(L->log).c_str()); CHECK(L->error.empty());
     const char *later = SDL_getenv("WIPEOUT_TEST_VIDEO"), *script = SDL_getenv("WIPEOUT_TEST_SCRIPT"); auto env = SDL_GetEnvironment();
     for (int t = 1; t < gamedata::Titles; t++) if (later && gamedata::isReady((gamedata::Title)t, L->support)) {
-        click(place(Title0 + t)); click(place(LightMenu)); CHECK(menu.of == LightMenu); click(menuRow(1)); CHECK(L->settings.light == 1); click(place(ControlMenu)); snap(t == 1 ? "9controllers" : t == 2 ? "9xl" : "9ati"); key(SDLK_ESCAPE, false); puts(joined().c_str()); fflush(stdout);
-        SDL_SetEnvironmentVariable(env, "SDL_VIDEO_DRIVER", later, true); SDL_SetEnvironmentVariable(env, "SDL_VIDEODRIVER", later, true); SDL_SetEnvironmentVariable(env, "WIPEOUT_ARGS", (string("--script|") + script + (t == gamedata::ATI ? "ati" : "xl")).c_str(), true);
+        L->settings.release = (gamedata::Title)t; click(place(Title0)); click(place(Title1)); CHECK(L->settings.title == t); click(place(LightMenu)); CHECK(menu.of == LightMenu); click(menuRow(1)); CHECK(L->settings.light == 1); click(place(ControlMenu)); snap(t == 1 ? "9controllers" : "9xl"); key(SDLK_ESCAPE, false); puts(joined().c_str()); fflush(stdout);
+        SDL_SetEnvironmentVariable(env, "SDL_VIDEO_DRIVER", later, true); SDL_SetEnvironmentVariable(env, "SDL_VIDEODRIVER", later, true); SDL_SetEnvironmentVariable(env, "WIPEOUT_ARGS", (string("--script|") + script + "xl").c_str(), true);
         CHECK(L->play()); while (L->game) { SDL_Delay(50); tick(); } printf("%s\n", readText(L->log).substr(0, 1500).c_str()); fflush(stdout); CHECK(L->error.empty());
-        for (const char *n : {"a", "b"}) if (t != gamedata::ATI) CHECK(SDL_RenamePath((out + "/xl-" + n + ".bmp").c_str(), (out + "/" + gamedata::keys[t] + "-" + n + ".bmp").c_str())); }
+        for (const char *n : {"a", "b"}) CHECK(SDL_RenamePath((out + "/xl-" + n + ".bmp").c_str(), (out + "/" + gamedata::keys[t] + "-" + n + ".bmp").c_str())); }
     puts("launcher ok"); fflush(stdout); _Exit(0);
 }

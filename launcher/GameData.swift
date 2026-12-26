@@ -11,13 +11,15 @@ struct ImportError: LocalizedError {
 }
 
 enum Title: String, CaseIterable, Identifiable {
-    case wipeout, w2097 = "2097", xl, ati      // ati: the first game as made for ATI's 3D Rage cards, shown once its disc was added
+    case wipeout, w2097 = "2097", xl      // 2097 and XL are one game under two names, and one entry in the launcher: the copy the user has says which program runs
     var id: Self { self }
-    var name: String { switch self { case .wipeout: return "Wipeout"; case .w2097: return "Wipeout 2097"; case .xl: return "Wipeout XL"; case .ati: return "Wipeout 3D Rage" } }
+    var name: String { switch self { case .wipeout: return "Wipeout"; case .w2097: return "Wipeout 2097"; case .xl: return "Wipeout XL" } }
+    /// Its name among the games to choose from.
+    var entry: String { self == .wipeout ? name : "Wipeout 2097 / Wipeout XL" }
     /// Where its copy and its saves are.
     func home(in support: URL) -> URL { self == .wipeout ? support : support.appendingPathComponent(rawValue) }
     /// Without these there is no complete copy.
-    var needed: [String] { self == .wipeout ? ["extracted/WIPEGAME.EXE", "extracted/MOVIE.EXE", "CD/WipeO.bin", "CD/WipeO.cue"] : self == .ati ? ["game/WIPEOUT.EXE", "game/WIPEOUT/TRACK02/TRACK.TRV", "game/WIPEOUT/COMMON/ALLSH.PRM"] : ["game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"] }
+    var needed: [String] { self == .wipeout ? ["extracted/WIPEGAME.EXE", "extracted/MOVIE.EXE", "CD/WipeO.bin", "CD/WipeO.cue"]  : ["game/D3D.EXE", "game/TRACK01/TRACK.WAD", "game/COMMON/CNTRL.PRM"] }
 }
 
 /// A cue sheet and its files, read as one disc of 2352-byte sectors; or an .iso, which only has the files.
@@ -168,8 +170,7 @@ enum GameData {
     /// The programs the engines were translated from (app.sh compares them with the files it builds from).
     static let programs = ["WIPEGAME.EXE": "b53eebe2b83a15e8bdbc4138919c3c53d7cf5216cf9600cd05f173126bfe565c",
                            "MOVIE.EXE": "de6520edc65a81b94c89e012f0ef6ec91c7e0edcc327fb2cbd4b954e23a47b68"]
-    static let windows: [String: Title] = ["a6dd82d06e79f16b2a49ef1d83b097ba973d6414ab15c77aaec128e9ad75a8cd": .w2097, "f70b5caa39361cd73fbf4f26192f5fe38c9a1c4299bb3388f0334a2ec0b02efd": .xl,
-                                           "d2cf4adafab7707df827e936913ec3e68a4ea1b52df88b0ef16ac1358caed819": .ati]     // their D3D.EXE; the ATI edition's WIPEOUT.EXE
+    static let windows: [String: Title] = ["a6dd82d06e79f16b2a49ef1d83b097ba973d6414ab15c77aaec128e9ad75a8cd": .w2097, "f70b5caa39361cd73fbf4f26192f5fe38c9a1c4299bb3388f0334a2ec0b02efd": .xl]     // their D3D.EXE
     static let archives = ["zip", "7z", "rar"], images = ["cue", "bin", "img", "iso"]
     static let noImage = "Wipeout checks for its original CD, so it needs the CD image with its music: a .cue file and its .bin."
 
@@ -203,9 +204,7 @@ enum GameData {
         switch found.source {
         case .disc(let disc, let entries):
             for f in entries {
-                let inside = found.title == .ati ? "WIPEOUT/" : ""       // the rest of that disc is its installer
-                guard f.path.hasPrefix(inside) else { continue }
-                let to = files.appendingPathComponent(String(f.path.dropFirst(inside.count)))
+                let to = files.appendingPathComponent(f.path)
                 try fm.createDirectory(at: to.deletingLastPathComponent(), withIntermediateDirectories: true)
                 try autoreleasepool { try disc.read(f.sector, f.size).write(to: to) }
             }
@@ -258,11 +257,7 @@ enum GameData {
             guard title.needed.allSatisfy({ n in file(String(n.dropFirst(5))) != nil }) else { throw ImportError("“\(name)” is damaged or incomplete.") }
             return title
         }
-        if let f = file("WIPEOUT/WIPEOUT.EXE") {
-            guard windows[sum(try disc.read(f.sector, f.size))] == .ati else { throw ImportError("“\(name)” is another version of Wipeout’s ATI 3D Rage edition (WIPEOUT.EXE differs). This app only runs the version it was built from.") }
-            guard Title.ati.needed.allSatisfy({ n in file("WIPEOUT/" + n.dropFirst(5)) != nil }) else { throw ImportError("“\(name)” is damaged or incomplete.") }
-            return .ati
-        }
+        if file("ATISETUP.EXE") != nil { throw ImportError("“\(name)” is the ATI 3D Rage edition of Wipeout, another program than this app runs. Any other Wipeout CD works.") }
         if files.contains(where: { $0.path.hasPrefix("CORPORAT/") }) { throw ImportError("“\(name)” is the press CD of Wip3out: pictures, music and texts for magazines, without the game.") }
         throw ImportError("“\(name)” isn’t a CD of Wipeout, Wipeout 2097 or Wipeout XL.")
     }
@@ -281,7 +276,7 @@ enum GameData {
                 case "bin", "img": other = other ?? f.lastPathComponent
                 default:
                     if f.lastPathComponent.uppercased() == "WIPEGAME.EXE" { game = true }
-                    if ["D3D.EXE", "WIPEOUT.EXE"].contains(f.lastPathComponent.uppercased()) { installed.append(f) }
+                    if f.lastPathComponent.uppercased() == "D3D.EXE" { installed.append(f) }
                 }
             }
         } else if place.pathExtension.lowercased() == "cue" { cues = [place] } else {
@@ -300,7 +295,6 @@ enum GameData {
         for program in sorted(installed) {
             let folder = program.deletingLastPathComponent()
             guard let d = try? Data(contentsOf: program), let title = windows[sum(d)] else {
-                if program.lastPathComponent.uppercased() == "WIPEOUT.EXE" { continue }       // some other program
                 why = why ?? ImportError("“\(name)” has another version of Wipeout 2097 or XL (D3D.EXE differs). This app only runs the versions it was built from."); continue
             }
             guard title.needed.allSatisfy({ fm.fileExists(atPath: folder.appendingPathComponent(String($0.dropFirst(5))).path) }) else {

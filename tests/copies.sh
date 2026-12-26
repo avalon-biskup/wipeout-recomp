@@ -1,5 +1,5 @@
 #!/bin/zsh
-# tests/copies.sh DIR: right and wrong copies of the games in DIR, for the launcher tests: good-* must be taken as Wipeout, 2097-*, xl-* and ati-* as those games, bad-* refused.
+# tests/copies.sh DIR: right and wrong copies of the games in DIR, for the launcher tests: good-* must be taken as Wipeout, 2097-* and xl-* as those games, bad-* refused.
 # With REDUMP (local.sh) set to a folder of Redump's zips, these are tried too.
 set -e; o=${1:A}; cd "${0:A:h:h}"; source tools/common.sh; b=$DISC/WipeO.bin q=$DISC/WipeO.cue
 mkdir -p $o/{good-installed/WIPEOUT/cd,bad-files,bad-empty,bad-truncated,notes,redump,zip/eXoDOS/WipEout}
@@ -29,4 +29,4 @@ f=open(sys.argv[1],'rb'); o=open(sys.argv[2],'wb')
 while r:=f.read(2352): o.write(r[24:2072])
 P2
 rm -r $o/t
-for f in $REDUMP/*.zip; do n=${f:t}; case $n in *Wip3out*) k=bad-;; *ATI*) k=ati-;; *2097*) k=2097-;; *XL*) k=xl-;; *) k=good-;; esac; ln -s $f "$o/$k$n"; done
+for f in $REDUMP/*.zip; do n=${f:t}; case $n in *Wip3out*|*ATI*) k=bad-;; *2097*) k=2097-;; *XL*) k=xl-;; *) k=good-;; esac; ln -s $f "$o/$k$n"; done

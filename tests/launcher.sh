@@ -15,6 +15,5 @@ cat > $o/script-xl <<S
 20500 quit
 S
 sort -n $o/script-xl -o $o/script-xl
-printf '9000 key Return\n11000 key Return\n13000 key Return\n15000 key Return\n17000 key Return\n19000 shot %s/ati-a.bmp\n19500 key Return\n25000 key Left_Ctrl 9000\n33000 shot %s/ati-b.bmp\n34000 quit\n' $o $o > $o/script-ati
 printf '3000 down Return\n3100 up Return\n12000 shot %s/a.bmp\n20000 shot %s/b.bmp\n20500 mshot %s/m.bmp\n21000 quit x\n' $o $o $o > $o/script
 HOME=$o/home CFFIXED_USER_HOME=$o/home WIPEOUT_MFX_OFFSCREEN=1 SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy WIPEOUT_ARGS="--drive 3,0,2 --script $o/script" $o/Wipeout.app/Contents/MacOS/test $o $o/in $FILES $b

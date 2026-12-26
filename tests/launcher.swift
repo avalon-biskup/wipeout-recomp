@@ -44,8 +44,8 @@ enum LauncherTest {
         }
         await add(l, "bad-notes.zip"); precondition(l.canPlay, "a wrong choice replaced a working copy")
         l.error = nil
-        for title in [Title.w2097, .xl, .ati] {
-            precondition(!l.titles.contains(.ati)); l.settings.title = title; l.checkFiles(); precondition(!l.canPlay); if title == .w2097 { await snap(host, "5missing2097") }
+        for title in [Title.w2097, .xl] {
+            l.settings.title = title; l.checkFiles(); precondition(title == .xl ? l.canPlay && l.settings.title == .w2097 : !l.canPlay, "one entry for both"); if title == .w2097 { await snap(host, "5missing2097") }
             for good in try! fm.contentsOfDirectory(atPath: copies.path).filter({ $0.hasPrefix(title.rawValue + "-") }).sorted() {
                 try? fm.removeItem(at: title.home(in: Launcher.support)); l.settings.title = .wipeout
                 await add(l, good); precondition(l.canPlay && l.error == nil && l.settings.title == title, "\(good): \(l.error ?? "no error"), \(l.settings.title), \(l.files)")
@@ -63,12 +63,12 @@ enum LauncherTest {
         l.play(); precondition(l.running, l.error ?? "not started")
         while l.running { try? await Task.sleep(for: .milliseconds(100)) }
         print(try! String(contentsOf: Launcher.log, encoding: .utf8)); precondition(l.error == nil, l.error!)
-        for title in [Title.w2097, .xl, .ati] where GameData.isReady(title, in: Launcher.support) {
+        for title in [Title.w2097, .xl] where GameData.isReady(title, in: Launcher.support) {
             l.settings.title = title; l.checkFiles(); l.settings.light = .brighter; print(l.settings.arguments); await snap(host, "7" + title.rawValue)
-            unsetenv("SDL_VIDEODRIVER"); setenv("WIPEOUT_ARGS", "--script " + out.appendingPathComponent(title == .ati ? "script-ati" : "script-xl").path, 1); l.play(); precondition(l.running, l.error ?? "not started")
+            unsetenv("SDL_VIDEODRIVER"); setenv("WIPEOUT_ARGS", "--script " + out.appendingPathComponent("script-xl").path, 1); l.play(); precondition(l.running, l.error ?? "not started")
             while l.running { try? await Task.sleep(for: .milliseconds(100)) }
             precondition(l.error == nil, l.error!)
-            if title != .ati { for n in ["a", "b"] { try! fm.moveItem(at: out.appendingPathComponent("xl-\(n).bmp"), to: out.appendingPathComponent("\(title.rawValue)-\(n).bmp")) } }
+            for n in ["a", "b"] { try! fm.moveItem(at: out.appendingPathComponent("xl-\(n).bmp"), to: out.appendingPathComponent("\(title.rawValue)-\(n).bmp")) }
         }
         l.watchControllers(); try? await Task.sleep(for: .seconds(3)); print("controllers:", l.controllers.map(\.name)); await snap(host, "8controllers")
         d.removePersistentDomain(forName: "wipeout.launcher.test"); print("launcher ok"); exit(0)

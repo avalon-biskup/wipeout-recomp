@@ -24,7 +24,7 @@ inline const std::pair<int, const char *> lights[3] = {{100, "Original"}, {140, 
 
 struct Settings {
     bool fullscreen = false, doubled = true, smooth = true, enhanced = true, intro = true, sharp = true, soft = true; int shape = 0, light = 0; Size window = {960, 720};      // sharp, soft, light: 2097 and XL
-    gamedata::Title title = gamedata::First; Controller controller;
+    gamedata::Title title = gamedata::First, release = gamedata::W2097; Controller controller;
     bool operator==(const Settings &) const = default;
     /// The sizes this screen has room for.
     static std::vector<Size> choices(int shape) { std::vector<Size> v; for (auto s : sizes[shape]) if (v.empty() || !screen.w || (s.w <= screen.w && s.h + 32 <= screen.h)) v.push_back(s); return v; }
@@ -37,13 +37,13 @@ struct Settings {
         if (std::string r = readText(saves + "/metalfx"); !r.empty()) doubled = SDL_atoi(r.c_str()) != 0;
         std::map<std::string, std::string> v; std::string l; for (char c : readText(saves + "/launcher.ini") + "\n") if (c == '\n') { size_t e = l.find('='); if (e != std::string::npos) v[l.substr(0, e)] = l.substr(e + 1); l.clear(); } else if (c != '\r') l += c;
         auto flag = [&](const char *k, bool &b) { if (v.count(k)) b = SDL_atoi(v[k].c_str()) != 0; }; flag("fullscreen", fullscreen); flag("double", doubled); flag("smooth", smooth); flag("enhanced", enhanced); flag("intro", intro); flag("sharp", sharp); flag("softtextures", soft);
-        for (int i = 0; i < gamedata::Titles; i++) if (v["title"] == gamedata::keys[i]) title = (gamedata::Title)i; for (int i = 0; i < 3; i++) if (SDL_atoi(v["light"].c_str()) == lights[i].first) light = i;
+        for (int i = 0; i < gamedata::Titles; i++) if (v["title"] == gamedata::keys[i]) title = (gamedata::Title)i; if (v["release"] == gamedata::keys[gamedata::XL]) release = gamedata::XL; for (int i = 0; i < 3; i++) if (SDL_atoi(v["light"].c_str()) == lights[i].first) light = i;
         if (int id = SDL_atoi(v["controller"].c_str())) controller = {id, id == -1 ? "Keyboard only" : v["controllername"]};
         for (int i = 0; i < 3; i++) if (v["shape"] == shapes[i]) shape = i;
         auto c = choices(); Size s = {0, 0}; SDL_sscanf(v["window"].c_str(), "%dx%d", &s.w, &s.h); window = std::find(c.begin(), c.end(), s) != c.end() ? s : c[std::min<size_t>(1, c.size() - 1)];
     }
     bool save(const std::string &saves) const {
-        std::string t = std::string("shape=") + shapes[shape] + "\nwindow=" + window.argument() + "\ntitle=" + gamedata::keys[title] + "\nlight=" + std::to_string(lights[light].first) + "\ncontroller=" + std::to_string(controller.id) + "\ncontrollername=" + controller.name + "\n"; for (auto &[k, b] : {std::pair{"fullscreen", fullscreen}, {"double", doubled}, {"smooth", smooth}, {"enhanced", enhanced}, {"intro", intro}, {"sharp", sharp}, {"softtextures", soft}}) t += std::string(k) + (b ? "=1\n" : "=0\n");
+        std::string t = std::string("shape=") + shapes[shape] + "\nwindow=" + window.argument() + "\ntitle=" + gamedata::keys[title] + "\nrelease=" + gamedata::keys[release] + "\nlight=" + std::to_string(lights[light].first) + "\ncontroller=" + std::to_string(controller.id) + "\ncontrollername=" + controller.name + "\n"; for (auto &[k, b] : {std::pair{"fullscreen", fullscreen}, {"double", doubled}, {"smooth", smooth}, {"enhanced", enhanced}, {"intro", intro}, {"sharp", sharp}, {"softtextures", soft}}) t += std::string(k) + (b ? "=1\n" : "=0\n");
         SDL_CreateDirectory(saves.c_str()); return SDL_SaveFile((saves + "/launcher.ini").c_str(), t.data(), t.size());
     }
     std::vector<std::string> arguments() const {
@@ -52,7 +52,7 @@ struct Settings {
         if (fullscreen) a.push_back("--fullscreen"); else { a.push_back("--window"); a.push_back(window.argument()); } return a;
     }
     std::string note() const {
-        if (title != gamedata::First) return std::string(sharp ? "The 3D is drawn at four times the original resolution. " : "The original 640 × 480. ") + (title == gamedata::ATI ? "This edition only draws a 4:3 picture." : shape ? "The wide picture shows more of the track." : "Wider pictures show more of the track.");
+        if (title != gamedata::First) return std::string(sharp ? "The 3D is drawn at four times the original resolution. " : "The original 640 × 480. ") + (shape ? "The wide picture shows more of the track." : "Wider pictures show more of the track.");
         return std::string(enhanced ? "Tracks are visible much further ahead. " : "The original 3D of 1995, with its short view. ") + (smooth ? "Races run at 60 frames a second." : "Races run at the original 30."); }
 };
 
@@ -73,8 +73,10 @@ struct Launcher {
     ~Launcher() { SDL_SetAtomicInt(&stop, 1); if (thread) SDL_WaitThread(thread, nullptr); }
     Launcher(const Launcher &) = delete; Launcher &operator=(const Launcher &) = delete;
     bool ready() const { return files == Ready; }
-    bool rage = false;      // the ATI edition is one of the games to choose from: for those who have it
-    void look() { rage = settings.title == gamedata::ATI || gamedata::isReady(gamedata::ATI, support); if (files != Adding) files = gamedata::isReady(settings.title, support) ? Ready : Missing; }
+    void look() {
+        using namespace gamedata; auto &t = settings.title;
+        if (t != First) { if (Title o = t == XL ? W2097 : XL; files != Adding && !isReady(t, support) && isReady(o, support)) t = o; settings.release = t; }     // the release that was added, the last one when both were
+        if (files != Adding) files = gamedata::isReady(settings.title, support) ? Ready : Missing; }
     bool hasMusic() const { return gamedata::hasMusic(settings.title, support); }
     /// `saves` has the launcher's settings and the first game's saves.
     std::string gameSaves() const { return gamedata::home(settings.title, support) + "/save"; }

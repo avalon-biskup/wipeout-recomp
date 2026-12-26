@@ -53,6 +53,7 @@ enum Light: Int, CaseIterable, Identifiable {
 @MainActor
 struct Settings: Equatable {
     var title = Title.wipeout
+    var release = Title.w2097   // which of 2097 and XL their entry stands for
     var controller = Controller.any
     var fullscreen = false
     var shape = Shape.classic
@@ -77,7 +78,7 @@ struct Settings: Equatable {
         fullscreen = bool("fullscreen", fullscreen); smooth = bool("smooth", smooth)
         enhanced = bool("enhanced", enhanced); intro = bool("intro", intro)
         sharp = bool("sharp", sharp); smoothTextures = bool("smoothTextures", smoothTextures)
-        title = d.string(forKey: "title").flatMap(Title.init) ?? title; light = Light(rawValue: d.integer(forKey: "light")) ?? light
+        title = d.string(forKey: "title").flatMap(Title.init) ?? title; release = d.string(forKey: "release").flatMap(Title.init) ?? release; light = Light(rawValue: d.integer(forKey: "light")) ?? light
         let id = d.integer(forKey: "controller")
         controller = id == 0 ? .any : id == -1 ? .none : Controller(id: id, name: d.string(forKey: "controllerName") ?? "Controller")
         let size = d.string(forKey: "window").flatMap { WindowSize($0) }
@@ -94,7 +95,7 @@ struct Settings: Equatable {
     func write(to d: UserDefaults) {
         d.set(shape.rawValue, forKey: "shape"); d.set(windowSize.argument, forKey: "window"); d.set(fullscreen, forKey: "fullscreen")
         d.set(upscaling, forKey: "upscaling"); d.set(smooth, forKey: "smooth"); d.set(enhanced, forKey: "enhanced"); d.set(intro, forKey: "intro")
-        d.set(title.rawValue, forKey: "title"); d.set(controller.id, forKey: "controller"); d.set(controller.name, forKey: "controllerName")
+        d.set(title.rawValue, forKey: "title"); d.set(release.rawValue, forKey: "release"); d.set(controller.id, forKey: "controller"); d.set(controller.name, forKey: "controllerName")
         d.set(sharp, forKey: "sharp"); d.set(smoothTextures, forKey: "smoothTextures"); d.set(light.rawValue, forKey: "light")
     }
 
@@ -141,9 +142,13 @@ final class Launcher: ObservableObject {
 
     var canPlay: Bool { if case .ready = files { return true } else { return false } }
     var isAdding: Bool { if case .adding = files { return true } else { return false } }
-    func checkFiles() { if !isAdding { files = GameData.isReady(settings.title, in: Self.support) ? .ready : .missing } }
-    /// The games to choose from. The ATI edition is one for those who have it.
-    var titles: [Title] { Title.allCases.filter { $0 != .ati || settings.title == .ati || GameData.isReady(.ati, in: Self.support) } }
+    func checkFiles() {
+        if settings.title != .wipeout { // the release that was added, the last one when both were
+            if !isAdding, !GameData.isReady(settings.title, in: Self.support), let there = [Title.w2097, .xl].first(where: { GameData.isReady($0, in: Self.support) }) { settings.title = there }
+            settings.release = settings.title
+        }
+        if !isAdding { files = GameData.isReady(settings.title, in: Self.support) ? .ready : .missing }
+    }
     var hasMusic: Bool { GameData.hasMusic(settings.title, in: Self.support) }
 
     /// The choices for the menu; a chosen controller stays in it while it is off.

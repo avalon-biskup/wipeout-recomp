@@ -68,18 +68,19 @@ struct LauncherView: View {
     }
 
     private var header: some View {
-        Image(nsImage: NSImage(named: [.wipeout, .ati].contains(game.settings.title) ? "header.jpg" : "header-\(game.settings.title.rawValue).jpg") ?? NSApp.applicationIconImage)
+        Image(nsImage: NSImage(named: game.settings.title == .wipeout ? "header.jpg" : "header-\(game.settings.title.rawValue).jpg") ?? NSApp.applicationIconImage)
             .resizable().interpolation(.high).aspectRatio(contentMode: .fill)
             .frame(width: Look.width, height: Look.header).clipped()
             .overlay(alignment: .bottom) {
                 LinearGradient(colors: [.clear, Look.background], startPoint: .top, endPoint: .bottom).frame(height: 70)
             }
-            .accessibilityLabel(game.settings.title.name)
+            .accessibilityLabel(game.settings.title.entry)
     }
 
     private var titles: some View {
-        Picker("Game", selection: $game.settings.title) {
-            ForEach(game.titles) { Text($0.name).tag($0) }
+        Picker("Game", selection: Binding(get: { game.settings.title != .wipeout }, set: { game.settings.title = $0 ? game.settings.release : .wipeout })) {
+            Text(Title.wipeout.entry).tag(false)
+            Text(Title.w2097.entry).tag(true)
         }
         .pickerStyle(.segmented).controlSize(.large).labelsHidden()
         .disabled(game.isAdding)
@@ -94,9 +95,9 @@ struct LauncherView: View {
                 }.pickerStyle(.segmented)
             }
             Row("Picture shape") {
-                Picker("Picture shape", selection: Binding(get: { game.settings.title == .ati ? .classic : game.settings.shape }, set: { game.settings.reshape($0) })) {
+                Picker("Picture shape", selection: Binding(get: { game.settings.shape }, set: { game.settings.reshape($0) })) {
                     ForEach(Shape.shown) { Text($0.rawValue).tag($0) }
-                }.pickerStyle(.segmented).disabled(game.settings.title == .ati)
+                }.pickerStyle(.segmented)
             }
             Row("Window size") {
                 Picker("Window size", selection: $game.settings.windowSize) {
@@ -139,7 +140,7 @@ struct LauncherView: View {
         let s = game.settings
         if s.title != .wipeout {
             return (s.sharp ? "The 3D is drawn at four times the original resolution. " : "The original 640 × 480. ")
-                + (s.title == .ati ? "This edition only draws a 4:3 picture." : s.shape == .classic ? "Wider pictures show more of the track." : "The wide picture shows more of the track.")
+                + (s.shape == .classic ? "Wider pictures show more of the track." : "The wide picture shows more of the track.")
         }
         return (s.enhanced ? "Tracks are visible much further ahead. " : "The original 3D of 1995, with its short view. ")
             + (s.smooth ? "Races run at 60 frames a second." : "Races run at the original 30.")
@@ -152,10 +153,10 @@ struct LauncherView: View {
                     Text(error).font(.callout).foregroundStyle(Color(red: 1, green: 0.6, blue: 0.5))
                 } else {
                     switch game.files {
-                    case .ready: Text(game.hasMusic ? "Ready to play" : "Ready to play, without music: only a CD image with a .cue has it.").font(.callout)
+                    case .ready: Text(game.hasMusic ? (game.settings.title == .wipeout ? "Ready to play" : "\(game.settings.title.name) is ready to play") : "Ready to play, without music: only a CD image with a .cue has it.").font(.callout)
                     case .adding(let name): Text("Copying the game from “\(name)”…").font(.callout)
                     case .missing:
-                        Text("\(game.settings.title.name) needs your copy of the game").font(.callout.weight(.semibold))
+                        Text("\(game.settings.title.entry) needs your copy of the game").font(.callout.weight(.semibold))
                         Text((game.settings.title == .wipeout ? "The CD image (.cue and .bin), a .zip of it such as eXoDOS or Redump, or the folder where it is installed." : "The CD image (.cue and .bin, or .iso), a .zip of it such as Redump, or the folder where it is installed.") + " Choose it, or drop it here. This is only asked once.")
                             .font(.caption).foregroundStyle(.secondary)
                     }
