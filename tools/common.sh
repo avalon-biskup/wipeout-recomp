@@ -6,6 +6,7 @@ FILES=$WORK/extracted                           # the game's files, from the dis
 # Where finished builds go: need_out /Wipeout (macOS), _LINUX or _WINDOWS sets OUT to $BUILDS/Wipeout, $BUILDS_LINUX...
 # local.sh (not in git) can set BUILDS for this computer; without it they go to $WORK/RECOMP...
 [[ -f local.sh ]] && source ./local.sh
+DISC=${DISC:-$PWD/CD}                           # WipeO.bin and WipeO.cue; local.sh can name another folder
 need_out() {
   OUT=${WIPEOUT_OUT:-${BUILDS:-$WORK/RECOMP}$1}
   [[ -n $WIPEOUT_OUT$BUILDS ]] || mkdir -p $OUT
@@ -13,7 +14,7 @@ need_out() {
 }
 # disc image -> extracted files -> generated C. Skipped when nothing it depends on has changed.
 generate() {
-  [[ -f $FILES/.done ]] || { python3 -I tools/iso_extract.py CD/WipeO.bin $FILES >/dev/null; touch $FILES/.done; }
+  [[ -f $FILES/.done ]] || { python3 -I tools/iso_extract.py $DISC/WipeO.bin $FILES >/dev/null; touch $FILES/.done; }
   local key=$(shasum $FILES/{WIPEGAME,MOVIE}.EXE tools/{recomp,le}.py extra_entries.txt)
   [[ -f $GEN/game.bin && -f $GEN/movie.bin && -f $GEN/.key && $(<$GEN/.key) == $key ]] && return
   mkdir -p $GEN; rm -f $GEN/.key

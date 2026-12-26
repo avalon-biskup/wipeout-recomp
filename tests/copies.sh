@@ -1,6 +1,6 @@
 #!/bin/zsh
 # tests/copies.sh DIR: right and wrong copies of the game in DIR, for the launcher tests: good-* must be taken, bad-* refused.
-set -e; o=${1:A}; cd "${0:A:h:h}"; source tools/common.sh; b=$PWD/CD/WipeO.bin q=$PWD/CD/WipeO.cue
+set -e; o=${1:A}; cd "${0:A:h:h}"; source tools/common.sh; b=$DISC/WipeO.bin q=$DISC/WipeO.cue
 mkdir -p $o/{good-installed/WIPEOUT/cd,bad-files,bad-empty,bad-truncated,notes,redump,zip/eXoDOS/WipEout}
 cp -c $b $q $o/good-installed/WIPEOUT/cd/; cp -c $b $q $o/zip/eXoDOS/WipEout/; (cd $o/zip; zip -q0r "$o/good exodos (1995).zip" eXoDOS)
 cp $FILES/WIPEGAME.EXE $o/bad-files/; echo hi > $o/notes/a.txt; (cd $o/notes; zip -q ../bad-notes.zip a.txt); echo junk > $o/bad-junk.zip

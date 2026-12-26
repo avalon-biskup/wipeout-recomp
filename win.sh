@@ -11,7 +11,7 @@ N=Wipeout; [[ $1 == editor ]] && N="Wipeout Track Editor"
 D="$WORK/package/$N for Windows"; rm -rf $D; mkdir -p $D/gen
 cp win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt; cp $GEN/{game,movie}.bin $D/gen/
 if [[ $1 == editor ]]; then
-mkdir $D/CD; cp $B/Wipeout.exe $D/; ditto $FILES $D/extracted; rm $D/extracted/.done; cp CD/WipeO.bin CD/WipeO.cue $D/CD/
+mkdir $D/CD; cp $B/Wipeout.exe $D/; ditto $FILES $D/extracted; rm $D/extracted/.done; cp $DISC/WipeO.bin $DISC/WipeO.cue $D/CD/
 E=$WORK/win-editor; cmake -S editor-pc -B $E -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
 cmake --build $E -j; cp $E/"Wipeout Track Editor.exe" editor-pc/ui.ttf $D/; mkdir $D/examples; cp tracks/*.wipetrack $D/examples/; cp editor-pc/imgui/LICENSE.txt $D/ImGui-LICENSE.txt; cp editor-pc/ui-LICENSE.txt $D/
 cat > $D/README.txt <<R

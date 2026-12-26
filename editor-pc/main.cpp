@@ -57,11 +57,11 @@ static void testDrive() { if (canDrive()) { ed.riding = false; ed.refreshMarks()
 
 // --- 3D view: fly freely or ride the lap; points can be picked and dragged here too
 
-static std::set<int> keys; static SDL_Gamepad *gamepad; static bool focused = true;       // keys by position, so they work on any keyboard layout
+static std::set<int> keys; static std::vector<SDL_Gamepad *> gamepads; static bool focused = true;       // keys by position, so they work on any keyboard layout
 struct Hold { std::string id, pad; bool moved = false, down = false; ImVec2 at{}; };
 static struct { V3 velocity; double lookX = 0, lookY = 0, steer = 0; Hold hold; bool orbit = false; } fly;
 static double on(std::initializer_list<int> k) { for (int i : k) if (keys.count(i)) return 1; return 0; }
-static double axis(SDL_GamepadAxis a) { if (!gamepad || !focused) return 0; double x = SDL_GetGamepadAxis(gamepad, a)/32767.0; return std::abs(x) < 0.12 ? 0 : x; }
+static double axis(SDL_GamepadAxis a) { double x = 0; if (focused) for (auto g : gamepads) if (double v = SDL_GetGamepadAxis(g, a)/32767.0; std::abs(v) > std::abs(x)) x = v; return std::abs(x) < 0.12 ? 0 : x; }
 static void stepCamera(double dt) {
     if (!ed.built) return; auto &b = *ed.built; auto &c = ed.renderer.camera; V3 old = c.pos; double lx = axis(SDL_GAMEPAD_AXIS_LEFTX), ly = -axis(SDL_GAMEPAD_AXIS_LEFTY), rx = axis(SDL_GAMEPAD_AXIS_RIGHTX), ry = -axis(SDL_GAMEPAD_AXIS_RIGHTY), rt = axis(SDL_GAMEPAD_AXIS_RIGHT_TRIGGER), lt = axis(SDL_GAMEPAD_AXIS_LEFT_TRIGGER);
     double ahead = on({SDL_SCANCODE_W, SDL_SCANCODE_UP}) - on({SDL_SCANCODE_S, SDL_SCANCODE_DOWN});
@@ -304,7 +304,7 @@ int main(int ac, char **av) try {
         play(SDL_GetTicks() - began);
         while (SDL_PollEvent(&e)) { ImGui_ImplSDL3_ProcessEvent(&e); switch (e.type) {
             case SDL_EVENT_QUIT: case SDL_EVENT_WINDOW_CLOSE_REQUESTED: if (asks.empty()) orLose([] { quitting = true; }); break; case SDL_EVENT_KEY_DOWN: keyDown(e.key); break; case SDL_EVENT_KEY_UP: keys.erase(e.key.scancode); break; case SDL_EVENT_WINDOW_FOCUS_LOST: if (script.empty()) { focused = false; keys.clear(); } break; case SDL_EVENT_WINDOW_FOCUS_GAINED: focused = true; break;
-            case SDL_EVENT_DROP_FILE: { std::string f = e.drop.data; orLose([f] { openFile(f); }); break; } case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: style(wantedScale()); break; case SDL_EVENT_GAMEPAD_ADDED: if (!gamepad) gamepad = SDL_OpenGamepad(e.gdevice.which); break; case SDL_EVENT_GAMEPAD_REMOVED: if (gamepad && SDL_GetGamepadID(gamepad) == e.gdevice.which) { SDL_CloseGamepad(gamepad); gamepad = nullptr; } break; } }
+            case SDL_EVENT_DROP_FILE: { std::string f = e.drop.data; orLose([f] { openFile(f); }); break; } case SDL_EVENT_WINDOW_DISPLAY_SCALE_CHANGED: style(wantedScale()); break; case SDL_EVENT_GAMEPAD_ADDED: if (auto g = SDL_OpenGamepad(e.gdevice.which)) gamepads.push_back(g); break; case SDL_EVENT_GAMEPAD_REMOVED: std::erase_if(gamepads, [&](SDL_Gamepad *g) { if (SDL_GetGamepadID(g) != e.gdevice.which) return false; SDL_CloseGamepad(g); return true; }); break; } }
         pollDialogs(); drive.poll(); if (hidden && script.empty()) continue;
         Uint64 now = SDL_GetTicksNS(); double dt = std::min(0.05, double(now - last)/1e9); last = now; ImGui_ImplOpenGL3_NewFrame(); ImGui_ImplSDL3_NewFrame(); ImGui::NewFrame(); frame(dt); ImGui::Render();
         int w, h; SDL_GetWindowSizeInPixels(window, &w, &h); ImGui_ImplOpenGL3_RenderDrawData(ImGui::GetDrawData()); if (!shot.empty()) { screenshot(shot, w, h); shot.clear(); } SDL_GL_SwapWindow(window); if (!vsync) SDL_DelayPrecise(8000000);

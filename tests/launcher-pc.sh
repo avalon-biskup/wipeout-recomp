@@ -10,5 +10,5 @@ else
   d="$o/Wipeout à deux"; ditto "$WORK/package/Wipeout for Windows" $d; cp $WORK/win-launcher/launcher-test.exe $d/; script "Z:$o"
   CX=${CROSSOVER:-/Applications/CrossOver.app}/Contents/SharedSupport/CrossOver; export CX_ROOT=$CX WINEPREFIX=$o/wine WINEDEBUG=-all WINEDLLOVERRIDES="mscoree,mshtml=;winemenubuilder.exe=d"; mkdir $WINEPREFIX
   for i in Graphics:null Audio:; do $CX/bin/wineloader reg add 'HKCU\Software\Wine\Drivers' /v ${i%%:*} /d "${i#*:}" /f >/dev/null 2>&1; done     # no windows on the screen, no sound
-  WIPEOUT_ARGS="--drive|3,0,2|--script|Z:$o/script" $CX/bin/wineloader "$d/launcher-test.exe" "Z:$o" "Z:$o/in" "Z:$FILES" "Z:$PWD/CD/WipeO.bin"
+  WIPEOUT_ARGS="--drive|3,0,2|--script|Z:$o/script" $CX/bin/wineloader "$d/launcher-test.exe" "Z:$o" "Z:$o/in" "Z:$FILES" "Z:$DISC/WipeO.bin"
 fi

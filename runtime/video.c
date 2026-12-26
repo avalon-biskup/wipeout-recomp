@@ -26,22 +26,26 @@ static void key(SDL_Scancode s,int down){ if(drive_slot&&down&&s==SDL_SCANCODE_E
 // gamepad -> the game's default keys
 static void sc(int x,int down){ if(x&0x100)kbd_push(0xe0); kbd_push((u8)((x&0x7f)|(down?0:0x80))); }
 static bool SDLCALL vpad_rumble(void*u,Uint16 l,Uint16 h){ (void)u; static int n; if(n++<400)WARN("vpad rumble %d%% %d%%\n",l*100/65535,h*100/65535); return true; }
-static void vpad(void){ SDL_VirtualJoystickDesc d; SDL_INIT_INTERFACE(&d); d.type=SDL_JOYSTICK_TYPE_GAMEPAD; d.naxes=6; d.nbuttons=15; d.name="test pad"; d.Rumble=vpad_rumble; WARN("vpad %d\n",SDL_AttachVirtualJoystick(&d)); }
+static SDL_JoystickID vpads[4];
+static void vpad(int k){ SDL_VirtualJoystickDesc d; SDL_INIT_INTERFACE(&d); d.type=SDL_JOYSTICK_TYPE_GAMEPAD; d.naxes=6; d.nbuttons=15; d.name="test pad"; d.Rumble=vpad_rumble; vpads[k]=SDL_AttachVirtualJoystick(&d); WARN("vpad %u\n",vpads[k]); }
 // motors: only while the pad is the thing being played with
+static SDL_Gamepad*shaking;
 static void pad_rumble(SDL_Gamepad*g,u64 used){
     static u64 next; static Uint16 ol,oh; u64 t=now_ns(); if(t<next)return; next=t+16000000ull; float l=0,h=0; if(t-used<20000000000ull)rumble_mix(&l,&h);
-    static u64 sent; Uint16 L=(Uint16)(l*65535),H=(Uint16)(h*65535); if(L==ol&&H==oh&&(!(L|H)||t-sent<100000000ull))return; sent=t; ol=L;oh=H; SDL_RumbleGamepad(g,L,H,L|H?250:0); }
+    static u64 sent; if(g!=shaking){ if(shaking)SDL_RumbleGamepad(shaking,0,0,0); shaking=g; ol=oh=0; } Uint16 L=(Uint16)(l*65535),H=(Uint16)(h*65535); if(L==ol&&H==oh&&(!(L|H)||t-sent<100000000ull))return; sent=t; ol=L;oh=H; SDL_RumbleGamepad(g,L,H,L|H?250:0); }
+// Every controller plays: the first in the list may be one that nobody holds. The motors are those of the last one used.
 static void pad_tick(void){
-    static u64 used;
-    static SDL_Gamepad*g; static u8 was[16]; static u64 scan;
-    if(g&&!SDL_GamepadConnected(g)){SDL_CloseGamepad(g);g=0;}
-    if(!g){ u64 t=now_ns(); if(t<scan)return; scan=t+1000000000ull; int n; SDL_JoystickID*id=SDL_GetGamepads(&n); if(id&&n)g=SDL_OpenGamepad(id[0]); SDL_free(id); if(!g)return; }
-    int x=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTX),y=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTY);
-    #define B(b) SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_##b)
-    const struct{int key,on;}m[]={ {0x14b,B(DPAD_LEFT)||x<-12000},{0x14d,B(DPAD_RIGHT)||x>12000},{0x148,B(DPAD_UP)||y<-16000},{0x150,B(DPAD_DOWN)||y>16000},
-        {29,B(SOUTH)},{56,B(WEST)||B(EAST)},{15,B(NORTH)},{44,B(LEFT_SHOULDER)||SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFT_TRIGGER)>8000},{45,B(RIGHT_SHOULDER)||SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_RIGHT_TRIGGER)>8000},{28,B(START)},{1,B(BACK)} };
-    for(unsigned i=0;i<sizeof m/sizeof*m;i++) { if(m[i].on)used=now_ns(); if(m[i].on!=was[i]){ was[i]=(u8)m[i].on; sc(vid_43&&(m[i].key==28||m[i].key==29)?1:m[i].key,m[i].on); } }
-    if(getenv("WIPEOUT_VPAD"))used=now_ns(); pad_rumble(g,used);
+    static u64 used,scan; static SDL_Gamepad*pads[8],*last; static u8 was[16]; u64 t=now_ns();
+    for(int i=0;i<8;i++) if(pads[i]&&!SDL_GamepadConnected(pads[i])){ if(last==pads[i])last=0; if(shaking==pads[i])shaking=0; SDL_CloseGamepad(pads[i]); pads[i]=0; }
+    if(t>=scan){ scan=t+1000000000ull; int n=0; SDL_JoystickID*id=SDL_GetGamepads(&n); for(int k=0;id&&k<n;k++) if(!SDL_GetGamepadFromID(id[k])) for(int i=0;i<8;i++) if(!pads[i]){ pads[i]=SDL_OpenGamepad(id[k]); if(pads[i])WARN("gamepad: %s\n",SDL_GetGamepadName(pads[i])); break; } SDL_free(id); }
+    static const u16 keys[]={0x14b,0x14d,0x148,0x150,29,56,15,44,45,28,1}; enum{N=sizeof keys/sizeof*keys}; u8 on[N]={0};
+    for(int i=0;i<8;i++){ SDL_Gamepad*g=pads[i]; if(!g)continue; if(!last)last=g;
+        #define B(b) SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_##b)
+        #define A(a) SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_##a)
+        int x=A(LEFTX),y=A(LEFTY); const int m[N]={ B(DPAD_LEFT)||x<-12000,B(DPAD_RIGHT)||x>12000,B(DPAD_UP)||y<-16000,B(DPAD_DOWN)||y>16000,B(SOUTH),B(WEST)||B(EAST),B(NORTH),B(LEFT_SHOULDER)||A(LEFT_TRIGGER)>8000,B(RIGHT_SHOULDER)||A(RIGHT_TRIGGER)>8000,B(START),B(BACK) };
+        for(int k=0;k<N;k++) if(m[k]){ on[k]=1; used=t; last=g; } }
+    for(int k=0;k<N;k++) if(on[k]!=was[k]){ was[k]=on[k]; sc(vid_43&&(keys[k]==28||keys[k]==29)?1:keys[k],on[k]); }
+    if(getenv("WIPEOUT_VPAD"))used=t; if(last)pad_rumble(last,used);
 }
 static int fbw,fbh;
 static void render_fb(void){ // current picture -> fb (fbw x fbh)
@@ -66,7 +70,7 @@ void vid_present(void){
 }
 void vid_init(void){
     SDL_SetMainReady(); SDL_SetAppMetadata("Wipeout","1.0","wipeout"); if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD)){WARN("SDL: %s\n",SDL_GetError());exit(1);}
-    win=SDL_CreateWindow("Wipeout",win_w?win_w:960,win_h?win_h:720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY|(win_full?SDL_WINDOW_FULLSCREEN:0)); if(win_full)SDL_HideCursor(); ren=SDL_CreateRenderer(win,0); if(getenv("WIPEOUT_VPAD"))vpad(); if(!ren){WARN("SDL: %s\n",SDL_GetError());exit(1);}
+    win=SDL_CreateWindow("Wipeout",win_w?win_w:960,win_h?win_h:720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY|(win_full?SDL_WINDOW_FULLSCREEN:0)); if(win_full)SDL_HideCursor(); ren=SDL_CreateRenderer(win,0); if(getenv("WIPEOUT_VPAD"))for(int i=0;i<atoi(getenv("WIPEOUT_VPAD"))&&i<4;i++)vpad(i); if(!ren){WARN("SDL: %s\n",SDL_GetError());exit(1);}
     t0=now_ns();
     if(script_path){ FILE*f=fopen(script_path,"r"); if(!f){perror(script_path);exit(1);} evs=calloc(4096,sizeof*evs); char l[300]; while(nev<4096&&fgets(l,sizeof l,f)) if(sscanf(l,"%u %7s %199[^\n]",&evs[nev].ms,evs[nev].cmd,evs[nev].arg)>=2)nev++; fclose(f); }
 }
@@ -107,7 +111,7 @@ int vid_pick_ratio(int preset,int mfx){ // mfx: 1 on, 0 off, -1 as last time
 }
 static void run_script(u64 t){
     u32 ms=(u32)((t-t0)/1000000); while(iev<nev&&evs[iev].ms<=ms){ struct ev*e=&evs[iev++];
-        if(!strcmp(e->cmd,"down")||!strcmp(e->cmd,"up")) key(SDL_GetScancodeFromName(e->arg),e->cmd[0]=='d'); else if(!strcmp(e->cmd,"shot"))shot(e->arg); else if(!strcmp(e->cmd,"peek")){u32 a=(u32)strtoul(e->arg,0,16);WARN("[%u] peek %x = %x\n",ms,a,r32(a));} else if(!strcmp(e->cmd,"mem")){FILE*f=fopen(e->arg,"wb");fwrite(M,1,0x2000000,f);fclose(f);} else if(!strcmp(e->cmd,"mshot")){ mfx_dump(e->arg); } else if(!strcmp(e->cmd,"pace")){ u32 n=vid_frames<1000?vid_frames:1000; n=n>300?300:n; double s=0,mx=0,var=0; for(u32 i=1;i<n;i++){ double d=(double)(vid_times[(vid_frames-i)&4095]-vid_times[(vid_frames-i-1)&4095])/1e6; s+=d; if(d>mx)mx=d; var+=(d-16.667)*(d-16.667);} WARN("pace: %.3f ms avg, %.2f max, rms dev %.2f\n",s/(n-1),mx,sqrt(var/(n-1))); } else if(!strcmp(e->cmd,"weapon"))w8(r32(0x48b104)+r32(0x480b64)*0xd8+0xa2,(u8)atoi(e->arg)); else if(!strcmp(e->cmd,"ai")){ u32 w=r32(0x494000+0x46c)+r32(0x480b64)*0xd8; w32(w+0xcc,0); w32(w+0xd4,0x11f8e0); } else if(!strcmp(e->cmd,"own")){ for(u32 i=0;i<20;i++){u32 w=r32(0x481fb4)+i*0x44; if((s16)r16(w)>0&&M[w+0x3f])w8(w+0x3d,1);} } else if(!strcmp(e->cmd,"quit")){WARN("script quit\n");quit_game(0);} else if(!strcmp(e->cmd,"trace")){WARN("trace:");for(int i=30;i>0;i--)WARN(" %x",c.trace[(c.ti-i)&255]);WARN("\n");} }
+        if(!strcmp(e->cmd,"down")||!strcmp(e->cmd,"up")) key(SDL_GetScancodeFromName(e->arg),e->cmd[0]=='d'); else if(!strcmp(e->cmd,"pad")){ int k=0; char d[8],b[32]; if(sscanf(e->arg,"%d %7s %31s",&k,d,b)==3&&k>=0&&k<4) SDL_SetJoystickVirtualButton(SDL_GetJoystickFromID(vpads[k]),SDL_GetGamepadButtonFromString(b),!strcmp(d,"down")); } else if(!strcmp(e->cmd,"shot"))shot(e->arg); else if(!strcmp(e->cmd,"peek")){u32 a=(u32)strtoul(e->arg,0,16);WARN("[%u] peek %x = %x\n",ms,a,r32(a));} else if(!strcmp(e->cmd,"mem")){FILE*f=fopen(e->arg,"wb");fwrite(M,1,0x2000000,f);fclose(f);} else if(!strcmp(e->cmd,"mshot")){ mfx_dump(e->arg); } else if(!strcmp(e->cmd,"pace")){ u32 n=vid_frames<1000?vid_frames:1000; n=n>300?300:n; double s=0,mx=0,var=0; for(u32 i=1;i<n;i++){ double d=(double)(vid_times[(vid_frames-i)&4095]-vid_times[(vid_frames-i-1)&4095])/1e6; s+=d; if(d>mx)mx=d; var+=(d-16.667)*(d-16.667);} WARN("pace: %.3f ms avg, %.2f max, rms dev %.2f\n",s/(n-1),mx,sqrt(var/(n-1))); } else if(!strcmp(e->cmd,"weapon"))w8(r32(0x48b104)+r32(0x480b64)*0xd8+0xa2,(u8)atoi(e->arg)); else if(!strcmp(e->cmd,"ai")){ u32 w=r32(0x494000+0x46c)+r32(0x480b64)*0xd8; w32(w+0xcc,0); w32(w+0xd4,0x11f8e0); } else if(!strcmp(e->cmd,"own")){ for(u32 i=0;i<20;i++){u32 w=r32(0x481fb4)+i*0x44; if((s16)r16(w)>0&&M[w+0x3f])w8(w+0x3d,1);} } else if(!strcmp(e->cmd,"quit")){WARN("script quit\n");quit_game(0);} else if(!strcmp(e->cmd,"trace")){WARN("trace:");for(int i=30;i>0;i--)WARN(" %x",c.trace[(c.ti-i)&255]);WARN("\n");} }
 }
 void vid_tick(u64 t){
     static u64 next; if(t<next)return; next=t-t%14268000ull+14268000ull; run_script(t);

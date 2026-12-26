@@ -1,7 +1,7 @@
 # Wipeout (DOS, 1995): static recompilation
 
 Translates `WIPEGAME.EXE` and the intro player `MOVIE.EXE` (32-bit Watcom/DOS4GW) to C and compiles it natively against a small SDL3 runtime.
-No x86 emulator is involved. You need your own disc image in `CD/`.
+No x86 emulator is involved. You need your own disc image, `WipeO.bin` and `WipeO.cue`, in `CD/` or in the folder that `DISC=/path` names in `local.sh`.
 
     ./build.sh     # extract + recompile + build
     ./play.sh      # run   (-v for a log)
@@ -94,7 +94,7 @@ The engine options it uses: `--track DIR` takes track files from DIR instead of 
 
 ## Debugging
 `./play.sh` runs from the work folder: give it full paths for scripts and pictures.
-`WIPEOUT_CLASSIC=1` original renderer, `WIPEOUT_30=1` no 60 fps, `WIPEOUT_RUMBLE_LOG=1` prints rumble events, `WIPEOUT_VPAD=1` adds a fake pad.
+`WIPEOUT_CLASSIC=1` original renderer, `WIPEOUT_30=1` no 60 fps, `WIPEOUT_RUMBLE_LOG=1` prints rumble events, `WIPEOUT_VPAD=2` adds two fake pads (up to 4), which `<ms> pad N down|up BUTTON` in a script presses (N from 0, SDL names: a, start...).
 `--script FILE` replays `<ms> down|up KEY`, `<ms> shot out.bmp`, `<ms> peek HEXADDR`, `<ms> trace`, `<ms> pace x` (frame timing), `<ms> mshot out.bmp` (upscaled), `<ms> quit`.
 The game ends a race after two minutes without input: tap a key in long scripted races.
 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` runs headless; `WIPEOUT_AUDIO_DUMP=f` writes raw s16le 44.1 kHz stereo.
