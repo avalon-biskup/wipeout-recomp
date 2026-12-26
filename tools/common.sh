@@ -21,3 +21,12 @@ generate() {
   python3 tools/recomp.py $FILES/MOVIE.EXE $GEN
   print -r -- $key > $GEN/.key
 }
+# The programs a launcher accepts must be the ones the engine is made from.
+known_programs() {
+  local p; for p in WIPEGAME MOVIE; do grep -q $(shasum -a 256 $FILES/$p.EXE | cut -c1-64) $1 || { echo "$p.EXE is not the version $1 accepts"; exit 1; }; done
+}
+# What the Windows and Linux launcher needs beside it, into folder $1.
+launcher_files() {
+  mkdir -p $1; cp launcher-pc/fonts/*.ttf $1/; cp launcher-pc/fonts/OFL.txt $1/Roboto-LICENSE.txt; cp launcher-pc/miniz/LICENSE $1/miniz-LICENSE.txt
+  sips -s format png app/header.jpg --out $1/header.png >/dev/null; sips -s format png -z 256 256 app/AppIcon.icns --out $1/icon.png >/dev/null
+}

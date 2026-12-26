@@ -6,9 +6,9 @@ No x86 emulator is involved. You need your own disc image in `CD/`.
     ./build.sh     # extract + recompile + build
     ./play.sh      # run   (-v for a log)
     ./editor.sh   # build Wipeout Track Editor.app beside it (macOS 15 or later)
-    ./app.sh       # build Wipeout.app: standalone, game data included, icon from app/logo.webp
+    ./app.sh       # build Wipeout.app: the launcher and the game, without the game's files
 
-Finished builds go to `RECOMP/Wipeout` (macOS), `RECOMP_LINUX` and `RECOMP_WINDOWS` in `~/Library/Caches/wipeout-recomp`.
+Finished builds go to `RECOMP` (macOS; the track editor to `RECOMP/Wipeout`), `RECOMP_LINUX` and `RECOMP_WINDOWS` in `~/Library/Caches/wipeout-recomp`.
 To choose another place, put `BUILDS=/path/to/RECOMP` in a file named `local.sh` here (not in git), or set `WIPEOUT_OUT=dir` for one build.
 The app keeps its saves in `~/Library/Application Support/Wipeout`.
 
@@ -16,7 +16,20 @@ Everything made by a build (game files from the disc, generated C, objects) goes
 (`WIPEOUT_WORK=dir` to change), not here. It can be deleted at any time; the next build makes it again.
 Unchanged steps are skipped. `tools/common.sh` holds what the scripts share, `CMakeLists.txt` the compiler options for all three systems.
 
-A launch screen asks for the ratio: 4:3 (original), 16:9 or 16:10 (arrows + Enter, 1-3, mouse or gamepad).
+## Mac launcher
+`Wipeout.app` opens a launcher (SwiftUI, `launcher/`): window or full screen, picture shape and window size, intro film, enhanced or original 3D, MetalFX, 60 or 30 frames a second. It comes back after the game.
+- The first time it asks for your copy of the game: the CD image (`.cue` with its `.bin`, one file or one for each track), the eXoDOS `.zip` (`.7z` and `.rar` work too), or the folder where the game is installed. Choose it or drop it on the window; File > Choose Game Data changes it.
+- It looks for the CD image in there and copies it to `~/Library/Application Support/Wipeout` (`CD/`, and the disc's files in `extracted/`, about 550 MB). The game checks for its original CD at startup, music tracks included, so an `.iso` or the game's files alone are refused, and so is any other version of the game.
+- It starts `Contents/MacOS/engine` with `--ratio`, `--metalfx`, `--window WxH` or `--fullscreen`, `--intro` or `--no-intro`, and `WIPEOUT_30` or `WIPEOUT_CLASSIC` in the environment. The log is `~/Library/Logs/Wipeout/game.log`.
+- `tests/launcher.sh APP OUT` checks it unseen: wrong and right copies, settings, and a race started through it.
+
+## Windows and Linux launcher
+`launcher-pc/` (C++, SDL3) is one program for both, with the Mac launcher's look, choices and rules; "Double resolution" stands for MetalFX. A change to `launcher/GameData.swift` belongs in `gamedata.cpp` too.
+- `gamedata.cpp` finds and copies the CD image (zips with `miniz/`, MIT; `.7z` and `.rar` must be unpacked first), `game.h` settings and starting the engine, `draw.h` draws everything (Roboto, OFL), `main.cpp` the window: mouse, keyboard, gamepad, files dropped on it. A desktop without a file dialog gets a built-in one.
+- Windows keeps `save/`, `CD/`, `extracted/` and `wipeout.log` in the program's own folder; the game is `engine.exe` there. Linux keeps them in `~/.local/share/Wipeout`, with `game.log`. Settings are in `save/launcher.ini`.
+- `tests/launcher-pc.sh linux|windows OUT` does the Mac test's checks (Windows through CrossOver).
+
+Without the launcher (`play.sh`, or the engine started by itself), a launch screen asks for the ratio: 4:3 (original), 16:9 or 16:10 (arrows + Enter, 1-3, mouse or gamepad).
 The same screen switches MetalFX upscaling on or off (up/down, M, click, or gamepad Y); both choices are remembered.
 `./play.sh --ratio 16:9 --metalfx on` skips it. The original intro then plays (Enter, Space, Esc, or gamepad A/Start skips it);
 `--no-intro` goes straight to the game.
@@ -40,7 +53,7 @@ Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 `Wipeout Track Editor.app` reshapes the original circuits or builds new ones, as `.wipetrack` documents (JSON). Originals are never changed.
 - 3D view: fly (W A S D, Q E, drag to look, Shift for speed, or a gamepad) or ride the lap at ship height. Map: drag points, double-click the road to add one. Strip below: heights.
 - The panel sets height, width, tilt, boost and weapon pads, the start line, and lists problems. Test Drive starts the game on the track; Esc ends it.
-- Test drives need the disc image inside `Wipeout.app`, beside the editor or anywhere macOS knows it.
+- Test drives use the CD image that Wipeout's launcher copied: choose your copy of the game there first.
 - Limits found by racing: 775 sections at most (777 ran, 790 hung while loading), and at least one section flagged as a jump, which the editor adds.
 - New circuits have one road: no forks or real jumps yet. Scenery is taken from the chosen style and bends along with the road, twice around on long circuits; bare stretches of the original (bridges, big drops) are skipped, and objects that would stand on the road are left out.
 - `tracks/Spa-Francorchamps.wipetrack`: the real circuit at about 170 game units per metre, true heights. Road line from the TUM racetrack database (LGPL) placed on the map with bacinger/f1-circuits (MIT), heights from the Walloon laser survey 2021-2022 (SPW).
@@ -87,7 +100,7 @@ The game ends a race after two minutes without input: tap a key in long scripted
 `SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` runs headless; `WIPEOUT_AUDIO_DUMP=f` writes raw s16le 44.1 kHz stereo.
 
 ## Linux
-`./linux.sh` makes `Wipeout-x86_64.AppImage`: one file for 64-bit Ubuntu 26.04 (or a Linux with glibc at least as new), game data and SDL3 included.
+`./linux.sh` makes `Wipeout-x86_64.AppImage`: one file for 64-bit Ubuntu 26.04 (or a Linux with glibc at least as new), SDL3 included, game data not: its launcher asks for it.
 It builds in a `linux/amd64` Docker container (`linux/Dockerfile`), so Docker must run; on an Apple silicon Mac: `colima start NAME --vm-type vz --vz-rosetta`.
 Saves go to `~/.local/share/Wipeout`. X11, Wayland and sound libraries are the desktop's own, loaded when the game starts.
 AppImages do not start under Rosetta until bytes 8-10 of a test copy are zeroed; real PCs are fine.
@@ -95,6 +108,6 @@ Global names in `runtime/` must not match system functions: on Linux ours would 
 
 ## Windows
 `./win.sh` cross-compiles on the Mac (Homebrew `mingw-w64`; SDL3's MinGW files in `win/sdl3`) into `Wipeout for Windows.zip`:
-`Wipeout.exe`, `SDL3.dll` and the game files, for 64-bit Windows 10 or 11. Saves go to `save/` beside the program, the log to `wipeout.log`.
-MetalFX is Mac-only: there the launcher's option is "2x resolution", scaled to the window by SDL.
+`Wipeout.exe` (the launcher), `engine.exe` and `SDL3.dll`, for 64-bit Windows 10 or 11, without the game's files.
+MetalFX is Mac-only: there the option is "2x resolution", scaled to the window by SDL.
 Windows-only code is in `runtime/win.c`; `runtime/port.h` lists what differs between the two systems.

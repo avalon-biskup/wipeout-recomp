@@ -32,7 +32,7 @@ void snd_init(void); void sb_wide(void); void snd_tick(u64 now); u32 sb_in(u32 p
 void cd_init(const char *bin); void mscdex(u32 *eax, u32 *ebx, u32 *ecx, u32 *edx, u32 es_base); int cd_render(s16 *out, int frames);
 void quit_game(int code);
 void ws_init(void); void ws_opened(const char*name); int vid_pick_ratio(int preset,int mfx);
-extern int vid_43; u32 dos_heap_top(void);
+extern int vid_43, win_w, win_h, win_full; u32 dos_heap_top(void);
 // gfx.c / pacing
 extern int gfx_scale, gfx_classic, gfx_front_ok, gfx_60, irq_hold; extern u8*gfx_front; extern u64 gfx_front_t;
 void pace_ghost(void); void pace_real(void); void pace_single(void); void pace_present(void); int pace_racing(void); void vid_present(void);

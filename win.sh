@@ -8,10 +8,10 @@ B=$WORK/win
 cmake -S . -B $B -DGEN_DIR=$GEN -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
 cmake --build $B -j
 N=Wipeout; [[ $1 == editor ]] && N="Wipeout Track Editor"
-D="$WORK/package/$N for Windows"; rm -rf $D; mkdir -p $D/CD $D/gen
-cp $B/Wipeout.exe win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt
-ditto $FILES $D/extracted; rm $D/extracted/.done; cp CD/WipeO.bin CD/WipeO.cue $D/CD/; cp $GEN/{game,movie}.bin $D/gen/
+D="$WORK/package/$N for Windows"; rm -rf $D; mkdir -p $D/gen
+cp win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt; cp $GEN/{game,movie}.bin $D/gen/
 if [[ $1 == editor ]]; then
+mkdir $D/CD; cp $B/Wipeout.exe $D/; ditto $FILES $D/extracted; rm $D/extracted/.done; cp CD/WipeO.bin CD/WipeO.cue $D/CD/
 E=$WORK/win-editor; cmake -S editor-pc -B $E -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
 cmake --build $E -j; cp $E/"Wipeout Track Editor.exe" editor-pc/ui.ttf $D/; mkdir $D/examples; cp tracks/*.wipetrack $D/examples/; cp editor-pc/imgui/LICENSE.txt $D/ImGui-LICENSE.txt; cp editor-pc/ui-LICENSE.txt $D/
 cat > $D/README.txt <<R
@@ -26,17 +26,22 @@ Windows may warn that the program is not signed: More info, then Run anyway.
 This folder contains the game itself: keep it to yourself.
 R
 else
+known_programs launcher-pc/gamedata.cpp
+E=$WORK/win-launcher; cmake -S launcher-pc -B $E -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
+cmake --build $E -j; cp $E/launcher.exe $D/Wipeout.exe; cp $B/Wipeout.exe $D/engine.exe; launcher_files $D/launcher
 cat > $D/README.txt <<R
 Wipeout (DOS, 1995), recompiled for 64-bit Windows 10 or 11.
 
-Start Wipeout.exe. Keep the folder together: the game files sit beside it.
-Saves and settings go to the "save" folder here, and a log to wipeout.log.
-Arrow keys + Enter pick the screen shape at launch; Up/Down switch 2x resolution.
+Unpack the whole folder to a place of your own (not Program Files), then start Wipeout.exe.
+The first time, it asks for your copy of the game: the CD image (.cue with its .bin), the eXoDOS .zip, or the folder where
+the game is installed. Choose it, or drop it on the window. It is copied into this folder (about 550 MB).
+The game checks for its original CD with its music, so an .iso or the game's files alone are not enough.
+
+If you had the earlier version: unpack this one over it, or copy its "save", "extracted" and "CD" folders here.
+Saves and settings are in the "save" folder, the log is wipeout.log.
 Thrust is Shift (or Ctrl), fire Alt, airbrakes Z and X, view Tab, pause P. Alt+Enter: full screen.
 Gamepads work, with rumble. Windows may warn that the program is not signed: More info, then Run anyway.
-
-This folder contains the game itself: keep it to yourself.
 R
 fi
-Z="$OUT/$N for Windows.zip"; rm -f $Z; ditto -c -k --keepParent $D $Z
+Z="$OUT/$N for Windows.zip"; rm -f $Z; ditto -c -k --norsrc --noextattr --keepParent $D $Z
 echo "built $Z"

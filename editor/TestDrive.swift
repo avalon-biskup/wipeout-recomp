@@ -7,11 +7,12 @@ final class TestDrive: ObservableObject {
     static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Wipeout Track Editor")
     static var engine: URL { Bundle.main.bundleURL.appendingPathComponent("Contents/Helpers/wipeout") }
 
-    /// The game wants its disc; the image is inside Wipeout.app, beside the editor or wherever it is.
+    /// The game wants its disc: the copy Wipeout.app's launcher made, or the one inside an older Wipeout.app.
     static func disc() throws -> URL {
+        let game = support.deletingLastPathComponent().appendingPathComponent("Wipeout/CD")
         let near = Bundle.main.bundleURL.deletingLastPathComponent().appendingPathComponent("Wipeout.app"), apps = [near] + NSWorkspace.shared.urlsForApplications(withBundleIdentifier: "local.wipeout.recomp")
-        for a in apps { let d = a.appendingPathComponent("Contents/Resources/CD"); if FileManager.default.fileExists(atPath: d.appendingPathComponent("WipeO.bin").path) { return d } }
-        throw FormatError("A test drive needs the game's disc, which is inside Wipeout.app. Put Wipeout.app in the same folder as the editor.")
+        for d in [game] + apps.map({ $0.appendingPathComponent("Contents/Resources/CD") }) where FileManager.default.fileExists(atPath: d.appendingPathComponent("WipeO.bin").path) { return d }
+        throw FormatError("A test drive needs the game's CD. Open Wipeout and choose your copy of the game first.")
     }
     /// Writes the track and returns the engine's arguments.
     static func prepare(_ b: Built, pilot: Int, rivals: Bool, wide: Bool) throws -> [String] {

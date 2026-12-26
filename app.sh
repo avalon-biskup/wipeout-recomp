@@ -1,17 +1,18 @@
 #!/bin/zsh
-# Build Wipeout.app: self-contained (game data, SDL3, icon). Saves go to ~/Library/Application Support/Wipeout.
+# Build Wipeout.app: the launcher and the game it starts. The launcher asks for the user's own copy of the game the first time. Saves go to ~/Library/Application Support/Wipeout.
 set -e
 cd "${0:A:h}"; source tools/common.sh
-need_out /Wipeout; ./build.sh
-X=$WORK/build/wipeout
-A="$OUT/Wipeout.app"; rm -rf "$A"; mkdir -p "$A"/Contents/{MacOS,Frameworks,Resources/CD}
-cp $X "$A"/Contents/MacOS/Wipeout
+need_out ""; ./build.sh
+X=$WORK/build/wipeout; L=$WORK/launcher; mkdir -p $L; min=$(otool -l $X | awk '/minos/{print $2; exit}')
+known_programs launcher/GameData.swift
+xcrun swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macos$min launcher/*.swift -o $L/launcher
+A="$OUT/Wipeout.app"; rm -rf "$A"; mkdir -p "$A"/Contents/{MacOS,Frameworks,Resources}
+cp $L/launcher "$A"/Contents/MacOS/Wipeout; cp $X "$A"/Contents/MacOS/engine
 cp -L /opt/homebrew/opt/sdl3/lib/libSDL3.0.dylib "$A"/Contents/Frameworks/; chmod u+w "$A"/Contents/Frameworks/*
 install_name_tool -id @rpath/libSDL3.0.dylib "$A"/Contents/Frameworks/libSDL3.0.dylib
-install_name_tool -change $(otool -L $X | awk '/libSDL3/{print $1}') @executable_path/../Frameworks/libSDL3.0.dylib "$A"/Contents/MacOS/Wipeout
-ditto $FILES "$A"/Contents/Resources/extracted; rm "$A"/Contents/Resources/extracted/.done; ditto CD/WipeO.bin CD/WipeO.cue "$A"/Contents/Resources/CD/; mkdir "$A"/Contents/Resources/gen; cp $GEN/{game,movie}.bin "$A"/Contents/Resources/gen/
-cp app/AppIcon.icns "$A"/Contents/Resources/
-min=$(otool -l $X | awk '/minos/{print $2; exit}')
+install_name_tool -change $(otool -L $X | awk '/libSDL3/{print $1}') @executable_path/../Frameworks/libSDL3.0.dylib "$A"/Contents/MacOS/engine
+mkdir "$A"/Contents/Resources/gen; cp $GEN/{game,movie}.bin "$A"/Contents/Resources/gen/
+cp app/AppIcon.icns app/header.jpg "$A"/Contents/Resources/
 cat > "$A"/Contents/Info.plist <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
@@ -31,6 +32,7 @@ cat > "$A"/Contents/Info.plist <<P
 </dict></plist>
 P
 codesign --force -s - "$A"/Contents/Frameworks/libSDL3.0.dylib
+codesign --force -s - "$A"/Contents/MacOS/engine
 codesign --force -s - "$A"
 touch "$A"
 echo "built $A"

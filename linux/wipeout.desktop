@@ -2,7 +2,7 @@
 Type=Application
 Name=Wipeout
 Comment=Wipeout (DOS, 1995), recompiled
-Exec=wipeout
+Exec=launcher
 Icon=wipeout
 Categories=Game;ArcadeGame;
 Terminal=false

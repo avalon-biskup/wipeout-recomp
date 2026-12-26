@@ -1,6 +1,6 @@
 #!/bin/zsh
 # Build "Wipeout Track Editor.app": the editor, the game engine for test drives and the game files.
-# Music comes from the Wipeout.app beside it. Custom tracks are .wipetrack documents.
+# Test drives use the CD image Wipeout.app's launcher copied to ~/Library/Application Support/Wipeout. Custom tracks are .wipetrack documents.
 set -e
 cd "${0:A:h}"; source tools/common.sh
 need_out /Wipeout; ./build.sh

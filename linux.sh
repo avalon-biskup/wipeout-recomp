@@ -1,13 +1,15 @@
 #!/bin/zsh
-# Build Wipeout-x86_64.AppImage for 64-bit Linux (made for Ubuntu 26.04), game data and SDL3 included. "./linux.sh editor" makes Wipeout_Track_Editor-x86_64.AppImage instead. Needs Docker, able to run linux/amd64.
+# Build Wipeout-x86_64.AppImage for 64-bit Linux (made for Ubuntu 26.04), SDL3 included: the launcher, which asks for the user's own copy of the game, and the engine.
+# "./linux.sh editor" makes Wipeout_Track_Editor-x86_64.AppImage instead, game data included. Needs Docker, able to run linux/amd64.
 set -e
 cd "${0:A:h}"; source tools/common.sh
 need_out _LINUX; generate
 docker build --platform linux/amd64 -q -t wipeout-linux - < linux/Dockerfile >/dev/null
 L=$WORK/linux; mkdir -p $L; N=Wipeout icon=AppIcon; [[ $1 == editor ]] && N=Wipeout_Track_Editor icon=EditorIcon
 sips -s format png -z 256 256 app/$icon.icns --out $L/wipeout.png >/dev/null
-A="$OUT/$N-x86_64.AppImage"
-COPYFILE_DISABLE=1 tar --no-xattrs --exclude .DS_Store -cf - CMakeLists.txt runtime linux editor-pc tracks CD -C $WORK gen extracted -C $L wipeout.png |
+if [[ $1 == editor ]]; then send=(editor-pc tracks CD -C $WORK gen extracted); else known_programs launcher-pc/gamedata.cpp; launcher_files $L/launcher; send=(launcher-pc editor-pc/imgui/imstb_truetype.h tests/launcher-pc.cpp -C $WORK gen -C $L launcher); fi
+A="$OUT/$N-x86_64.AppImage"; [[ $1 == test ]] && A=$L/test.tar     # for tests/launcher-pc.sh
+COPYFILE_DISABLE=1 tar --no-xattrs --exclude .DS_Store -cf - CMakeLists.txt runtime linux $send -C $L wipeout.png |
   docker run --rm -i --platform linux/amd64 wipeout-linux bash -c "$(<linux/package.sh)" - $1 > $L/new
 [[ -s $L/new ]]; chmod 755 $L/new; mv $L/new "$A"
 echo "built $A"

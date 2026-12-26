@@ -11,6 +11,8 @@
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
 static SDL_Window*win; static SDL_Renderer*ren; static SDL_Texture*tex; int mouse_dx,mouse_dy,mouse_btn,mouse_x=160,mouse_y=100; const char*script_path; static u32 fb[852*400]; static u64 t0; int vid_43; // vid_43: show a plain 320x200 picture whatever the ratio
+int win_w,win_h,win_full; // --window, --fullscreen
+static void fullscreen(int on){ SDL_SetWindowFullscreen(win,on); if(on)SDL_HideCursor(); else SDL_ShowCursor(); }
 struct ev { u32 ms; char cmd[8], arg[200]; }; static struct ev*evs; static int nev,iev;
 static const struct { SDL_Scancode s; u16 x; } km[]={
  {SDL_SCANCODE_ESCAPE,1},{SDL_SCANCODE_1,2},{SDL_SCANCODE_2,3},{SDL_SCANCODE_3,4},{SDL_SCANCODE_4,5},{SDL_SCANCODE_5,6},{SDL_SCANCODE_6,7},{SDL_SCANCODE_7,8},{SDL_SCANCODE_8,9},{SDL_SCANCODE_9,10},{SDL_SCANCODE_0,11},{SDL_SCANCODE_MINUS,12},{SDL_SCANCODE_EQUALS,13},{SDL_SCANCODE_BACKSPACE,14},{SDL_SCANCODE_TAB,15},
@@ -64,7 +66,7 @@ void vid_present(void){
 }
 void vid_init(void){
     SDL_SetMainReady(); SDL_SetAppMetadata("Wipeout","1.0","wipeout"); if(!SDL_Init(SDL_INIT_VIDEO|SDL_INIT_AUDIO|SDL_INIT_GAMEPAD)){WARN("SDL: %s\n",SDL_GetError());exit(1);}
-    win=SDL_CreateWindow("Wipeout",960,720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY); ren=SDL_CreateRenderer(win,0); if(getenv("WIPEOUT_VPAD"))vpad(); if(!ren){WARN("SDL: %s\n",SDL_GetError());exit(1);}
+    win=SDL_CreateWindow("Wipeout",win_w?win_w:960,win_h?win_h:720,SDL_WINDOW_RESIZABLE|SDL_WINDOW_HIGH_PIXEL_DENSITY|(win_full?SDL_WINDOW_FULLSCREEN:0)); if(win_full)SDL_HideCursor(); ren=SDL_CreateRenderer(win,0); if(getenv("WIPEOUT_VPAD"))vpad(); if(!ren){WARN("SDL: %s\n",SDL_GetError());exit(1);}
     t0=now_ns();
     if(script_path){ FILE*f=fopen(script_path,"r"); if(!f){perror(script_path);exit(1);} evs=calloc(4096,sizeof*evs); char l[300]; while(nev<4096&&fgets(l,sizeof l,f)) if(sscanf(l,"%u %7s %199[^\n]",&evs[nev].ms,evs[nev].cmd,evs[nev].arg)>=2)nev++; fclose(f); }
 }
@@ -99,7 +101,7 @@ int vid_pick_ratio(int preset,int mfx){ // mfx: 1 on, 0 off, -1 as last time
         // swallow the confirming key so the game doesn't see its release
         SDL_FlushEvents(SDL_EVENT_KEY_DOWN,SDL_EVENT_KEY_UP); if(g)SDL_CloseGamepad(g);
     }
-    ws_w=rt[sel].w; gfx_scale=fx?2:1; SDL_SetWindowSize(win,rt[sel].win,720); SDL_SetWindowPosition(win,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED);
+    ws_w=rt[sel].w; gfx_scale=fx?2:1; if(!win_full){ SDL_SetWindowSize(win,win_w?win_w:rt[sel].win,win_h?win_h:720); SDL_SetWindowPosition(win,SDL_WINDOWPOS_CENTERED,SDL_WINDOWPOS_CENTERED); }
     SDL_SetRenderDrawColor(ren,0,0,0,255); SDL_SetRenderLogicalPresentation(ren,rt[sel].win,720,SDL_LOGICAL_PRESENTATION_LETTERBOX);
     tex=SDL_CreateTexture(ren,SDL_PIXELFORMAT_XRGB8888,SDL_TEXTUREACCESS_STREAMING,ws_w*gfx_scale,200*gfx_scale); SDL_SetTextureScaleMode(tex,gfx_scale>1?SDL_SCALEMODE_LINEAR:SDL_SCALEMODE_NEAREST); if(gfx_scale>1) metal=mfx_start(SDL_GetRenderMetalLayer(ren)); t0=now_ns(); return sel;
 }
@@ -111,7 +113,7 @@ void vid_tick(u64 t){
     static u64 next; if(t<next)return; next=t-t%14268000ull+14268000ull; run_script(t);
     SDL_Event e; while(SDL_PollEvent(&e)) switch(e.type){
         case SDL_EVENT_QUIT: quit_game(0);
-        case SDL_EVENT_KEY_DOWN: if(e.key.scancode==SDL_SCANCODE_RETURN&&(e.key.mod&(SDL_KMOD_ALT|SDL_KMOD_GUI))){ if(!e.key.repeat)SDL_SetWindowFullscreen(win,!(SDL_GetWindowFlags(win)&SDL_WINDOW_FULLSCREEN)); break; } if(!e.key.repeat)key(e.key.scancode,1); break;
+        case SDL_EVENT_KEY_DOWN: if(e.key.scancode==SDL_SCANCODE_RETURN&&(e.key.mod&(SDL_KMOD_ALT|SDL_KMOD_GUI))){ if(!e.key.repeat)fullscreen(!(SDL_GetWindowFlags(win)&SDL_WINDOW_FULLSCREEN)); break; } if(!e.key.repeat)key(e.key.scancode,1); break;
         case SDL_EVENT_KEY_UP: key(e.key.scancode,0); break;
         case SDL_EVENT_MOUSE_MOTION: mouse_dx+=(int)e.motion.xrel;mouse_dy+=(int)e.motion.yrel; mouse_x+=(int)e.motion.xrel; mouse_y+=(int)e.motion.yrel; mouse_x=mouse_x<0?0:mouse_x>639?639:mouse_x; mouse_y=mouse_y<0?0:mouse_y>199?199:mouse_y; break;
         case SDL_EVENT_MOUSE_BUTTON_DOWN: mouse_btn|=e.button.button==1?1:2; break; case SDL_EVENT_MOUSE_BUTTON_UP: mouse_btn&=~(e.button.button==1?1:2); break; }
