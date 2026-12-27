@@ -8,6 +8,13 @@ void FN_CDCHECK(CPU *restrict c, u8 *restrict m) { (void)POP(); W16(m, CD_WRONG,
 static int racing; int game_racing(void) { return racing; }
 void FN_RACE0(CPU *restrict c, u8 *restrict m);
 void FN_RACE(CPU *restrict c, u8 *restrict m) { racing++; FN_RACE0(c, m); racing--; }
+/* The game counts sixtieths of a second between two pictures, uses them in pairs, and moves a race by one step of 1/30 s for each pair, but never by less than one step.
+   Quicker pictures therefore make it run too fast, and so do uneven ones. video_swap shows 30 a second and counts them; the game is told that this much time has passed, and 5 ms more so that rounding loses no step. */
+void FN_STEP0(CPU *restrict c, u8 *restrict m); void FN_RSTEP0(CPU *restrict c, u8 *restrict m); void FN_CLOCK0(CPU *restrict c, u8 *restrict m);
+static void count(u8 *m) { W32(m, CLOCK, now_ms() - video_steps()*100/3 - 5); }
+void FN_STEP(CPU *restrict c, u8 *restrict m) { count(m); FN_STEP0(c, m); }
+void FN_RSTEP(CPU *restrict c, u8 *restrict m) { count(m); FN_RSTEP0(c, m); }
+void FN_CLOCK(CPU *restrict c, u8 *restrict m) { video_restart(); FN_CLOCK0(c, m); }
 /* A controller is the game's joystick: an analogue stick, and one button for each thing the joystick can do in the race.
    The game's own numbers for these buttons are replaced by numbers that no menu uses. View and pause are keys, F1 and Escape: the joystick has no button that does them.
    opt.buttons says which button does what in a race; in the menus A or Start confirms and B or Back goes back. */

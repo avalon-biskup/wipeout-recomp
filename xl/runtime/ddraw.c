@@ -41,12 +41,14 @@ static void tri(const vert *a, const vert *b, const vert *c) {
 /* Wide pictures: the 3D scene shows more at the sides; flat pictures keep their shape, and those of the race move to the edges. */
 static float narrow(void) { return 1333.f/(float)(g_wide > 1333 ? g_wide : 1333); }
 typedef struct { float x0, y0, x1, y1; } box;
+/* The race's display is drawn at depths up to .3; what lies deeper belongs to the scene although the game places it on the screen itself, like the light of an engine. */
+static int inscene(const vert *v) { return v->z > .305f; }
 static box around(const vert *t) { box b = {fminf(fminf(t[0].x, t[1].x), t[2].x), fminf(fminf(t[0].y, t[1].y), t[2].y), fmaxf(fmaxf(t[0].x, t[1].x), t[2].x), fmaxf(fmaxf(t[0].y, t[1].y), t[2].y)}; return b; }
 static vert place(vert v, box b, int plain) {                   /* b: the whole word or drawing it belongs to */
     float k = narrow(), w = (float)scr_w, x = v.x; if (k > .999f) return gl_clip(v);
     float mid = (b.x0 + b.x1)/2/w, y = (b.y0 + b.y1)/2/(float)scr_h; int race = game_racing(), free = !race || (plain && b.x0 <= 0 && b.x1 >= w - 1);
     if (free && (x <= 0 || x >= w - 1)) return gl_clip(v);
-    v.x = w/2 + (x - w/2)*k; if (race && (y < .33f || y > .62f)) { float d = w/2*(1 - k), m = y > .62f ? .08f : .12f; if (mid < .5f - m) v.x -= d; else if (mid > .5f + m) v.x += d; }
+    v.x = w/2 + (x - w/2)*k; if (race && !inscene(&v) && (y < .33f || y > .62f)) { float d = w/2*(1 - k), m = y > .62f ? .08f : .12f; if (mid < .5f - m) v.x -= d; else if (mid > .5f + m) v.x += d; }
     return gl_clip(v); }
 /* Direct3D's own transformation, for the points the game does not project itself */
 typedef struct { float m[4][4]; } mat; static mat mats4[16384];    /* the game may make new ones for every object: the oldest are used again */
@@ -65,7 +67,7 @@ typedef struct { vert v[3]; rstate st; } flat_t; static flat_t *fl; static int n
 static void flats(void) {
     if (!nfl) return; flush(); rstate keep = bst; int n = nfl; nfl = 0;
     for (int from = 0, to; from < n; from = to) { box b = around(fl[from].v);
-        for (to = from + 1; to < n; to++) { box q = around(fl[to].v); float near_ = (float)scr_w*.045f; if (q.y0 >= b.y1 || q.y1 <= b.y0 || q.x0 > b.x1 + near_ || q.x1 < b.x0 - near_) break; b.x0 = fminf(b.x0, q.x0); b.x1 = fmaxf(b.x1, q.x1); b.y0 = fminf(b.y0, q.y0); b.y1 = fmaxf(b.y1, q.y1); }
+        for (to = from + 1; to < n; to++) { box q = around(fl[to].v); float near_ = (float)scr_w*.045f; if (inscene(fl[to].v) != inscene(fl[from].v) || q.y0 >= b.y1 || q.y1 <= b.y0 || q.x0 > b.x1 + near_ || q.x1 < b.x0 - near_) break; b.x0 = fminf(b.x0, q.x0); b.x1 = fmaxf(b.x1, q.x1); b.y0 = fminf(b.y0, q.y0); b.y1 = fmaxf(b.y1, q.y1); }
         for (int k = from; k < to; k++) { if (memcmp(&bst, &fl[k].st, sizeof bst)) { flush(); bst = fl[k].st; } vert o[3]; for (int j = 0; j < 3; j++) o[j] = place(fl[k].v[j], b, !bst.tex); tri(&o[0], &o[1], &o[2]); } }
     flush(); bst = keep; }
 /* A picture that does not repeat must not take colours from its opposite edge. */

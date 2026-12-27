@@ -1,4 +1,4 @@
-/* The films: MPEG-1 pictures without sound (ISO 11172-2), decoded here and shown in place of the game's own player. */
+/* The films: MPEG-1 pictures, without sound on the discs of 2097 and XL (ISO 11172-2), decoded here and shown in place of the game's own player. */
 #include "runtime.h"
 #define MINIMP3_IMPLEMENTATION
 #include "minimp3/minimp3.h"
@@ -100,7 +100,7 @@ static long unpack(u8 *d, long n, s16 **pcm, u32 *frames) {
 void movie_play(const char *name) {
     if (!opt.intro && SDL_strcasestr(name, "intr")) return; if (g_verbose) fprintf(stderr, "film %s\n", name);
     FILE *f = open_guest(name, 0); if (!f) { fprintf(stderr, "film %s is not there\n", name); return; }
-    fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f); u8 *d = malloc((size_t)n + 4); n = (long)fread(d, 1, (size_t)n, f); memset(d + n, 0, 4); fclose(f); s16 *pcm = 0; u32 frames = 0; n = unpack(d, n, &pcm, &frames);
+    fseek(f, 0, SEEK_END); long n = ftell(f); rewind(f); u8 *d = malloc((size_t)n + 4); n = (long)fread(d, 1, (size_t)n, f); memset(d + n, 0, 4); fclose(f); s16 *pcm = 0; u32 frames = 0; n = unpack(d, n, &pcm, &frames); int music = !pcm; g_film = 1; if (music) sound_film_music(1);
     if (!cosv[0][0]) { tables(); for (int x = 0; x < 8; x++) for (int u = 0; u < 8; u++) cosv[x][u] = (float)(cos((2*x + 1)*u*3.14159265358979/16)*(u ? .5 : .353553390593274)); }
     u8 was[256]; memcpy(was, key_state(), 256); int on = 0, have = 0, pending = 0; u64 due = now_us(); pic *disp = 0; (void)pending; double step = 40000; pic none = {{0}}; cur = ref0 = ref1 = none; W = 0;
     for (long i = 0; i + 4 <= n;) { if (d[i] || d[i+1] || d[i+2] != 1) { i++; continue; } int c = d[i+3]; i += 4; bs b = {d + i, d + n, 0, 0};
@@ -112,5 +112,5 @@ void movie_play(const char *name) {
         else if (c == 0 && W) { get(&b, 10); ptype = (int)get(&b, 3); get(&b, 16); if (ptype == 2 || ptype == 3) { fullf = (int)get(&b, 1); rf = (int)get(&b, 3) - 1; } if (ptype == 3) { fullb = (int)get(&b, 1); rb = (int)get(&b, 3) - 1; } if (rf < 0) rf = 0; if (rb < 0) rb = 0;
             if (ptype >= 1 && ptype <= 3) { on = 1; if (ptype != 3) have++; } }
         else if (c >= 1 && c <= 0xaf && on && c <= mbh) slice(&b, c - 1); }
-    free(pcm); sound_film(0, 0); if (W && have) show(&ref1); pic *all[] = {&cur, &ref0, &ref1}; for (int k = 0; k < 3; k++) for (int j = 0; j < 3; j++) free(all[k]->p[j]); free(d); gl_tex_free(FILM_TEX);
+    free(pcm); sound_film(0, 0); if (music) sound_film_music(0); if (W && have) show(&ref1); pic *all[] = {&cur, &ref0, &ref1}; for (int k = 0; k < 3; k++) for (int j = 0; j < 3; j++) free(all[k]->p[j]); free(d); gl_tex_free(FILM_TEX); g_film = 0;
 }

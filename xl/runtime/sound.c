@@ -24,6 +24,8 @@ static int audio_open(void);
 /* The sound of a film: all of it, 44.1 kHz stereo; it is freed by the next call. */
 static s16 *film; static u32 film_n, film_at;
 void sound_film(s16 *pcm, u32 frames) { if (pcm && !audio_open()) { free(pcm); return; } if (!dev) return; LOCK; free(film); film = pcm; film_n = frames; film_at = 0; UNLOCK; }
+/* The films of the discs have no sound, and the game stops its music for them: the first track of the disc is played instead. */
+void sound_film_music(int on) { if (!on) music_stop(); else if (track_size(2, 0) && audio_open()) music_play(2, 0); }
 static void mix(float *a, int n) {
     memset(a, 0, (size_t)n*8);
     for (int k = 0; k < nbuf; k++) { sbuf *b = &bufs[k]; if (!b->used || !b->playing) continue;
@@ -37,7 +39,7 @@ static void mix(float *a, int n) {
         for (size_t i = 0; i < got*2; i++) { float v = (float)t[i]/32768*mus_vol; a[i] += v; if (fabsf(v) > peak_mus) peak_mus = fabsf(v); }
         if (!mus.left || got < want) { mus.playing = 0; mus.ended = 1; } }
     for (int i = 0; i < n && film_at < film_n; i++, film_at++) { a[2*i] += (float)film[2*film_at]/32768; a[2*i+1] += (float)film[2*film_at+1]/32768; }
-    for (int i = 0; i < 2*n; i++) { float v = a[i]*.7f; a[i] = v > 1 ? 1 : v < -1 ? -1 : v; }      /* the game's effects alone can fill the range */
+    for (int i = 0; i < 2*n; i++) { float v = a[i]*.7f, q = fabsf(v); a[i] = q > .8f ? copysignf(.8f + .2f*tanhf((q - .8f)*5), v) : v; }      /* the game's effects alone can fill the range */
 }
 static void SDLCALL feed(void *u, SDL_AudioStream *s, int need, int total) { (void)u; (void)total; static float a[2*2048]; while (need > 0) { int n = need/8 + 1; if (n > 2048) n = 2048; mix(a, n); if (rec) fwrite(a, 8, (size_t)n, rec); SDL_PutAudioStreamData(s, a, n*8); need -= n*8; } }
 static int audio_open(void) {
@@ -50,7 +52,8 @@ static int audio_open(void) {
 void sound_done(void) { if (g_verbose) fprintf(stderr, "audio: %u effects played, effect peak %.3f, music peak %.3f\n", n_plays, peak_fx, peak_mus); if (dev) SDL_DestroyAudioStream(dev); dev = 0; if (rec) fclose(rec); }
 extern const api b_m[], ds_m[];
 API(DirectSoundCreate) { U if (!audio_open()) return 0x88780078u; W32(m, a[1], com_new("IDirectSound", ds_m, 11, 0)); return 0; }
-API(ds_GetCaps) { U u32 n = L32(m, a[1]); memset(m + a[1] + 4, 0, n - 4); W32(m, a[1] + 4, 0xf5f); W32(m, a[1] + 8, 100); W32(m, a[1] + 12, 100000); W32(m, a[1] + 16, 1); return 0; }
+/* "No driver of its own" (0x20) makes the games give each effect a buffer. They would else mix the effects themselves, a twentieth of a second ahead in a buffer that repeats, and be heard over and over whenever a picture comes late. */
+API(ds_GetCaps) { U u32 n = L32(m, a[1]); memset(m + a[1] + 4, 0, n - 4); W32(m, a[1] + 4, 0xf7f); W32(m, a[1] + 8, 100); W32(m, a[1] + 12, 100000); W32(m, a[1] + 16, 1); return 0; }
 API(release) { U u32 r = L32(m, a[0] + 8); if (r) W32(m, a[0] + 8, --r); return r; }
 static int free_buf(void) { int k = 0; while (k < nbuf && bufs[k].used) k++; return k < 1024 ? k : -1; }
 API(ds_CreateSoundBuffer) { U u32 d = a[1], fl = L32(m, d+4), wf = L32(m, d+16); int k = free_buf();

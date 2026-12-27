@@ -7,7 +7,7 @@
 #else
 #define KEY_SCAN(k) 0u
 #endif
-static SDL_Window *win; static SDL_GLContext ctx; int g_wide = 1333; static int hidden, paced = 1;
+static SDL_Window *win; static SDL_GLContext ctx; int g_wide = 1333; static int hidden;
 /* ---- the clock; a test script can run it faster */
 static double speed = 1; static u64 base_real, base_game;
 static u64 real_us(void) { return SDL_GetTicksNS()/1000; }
@@ -48,13 +48,21 @@ void video_init(void) {
 void video_done(void) { if (ctx) SDL_GL_DestroyContext(ctx); if (win) SDL_DestroyWindow(win); ctx = 0; win = 0; }
 int video_shot(const char *path) { int w = 480*g_wide/1000, h = 480; u32 *p = malloc((size_t)(w*h)*4); gl_read(p, w, h); SDL_Surface *s = SDL_CreateSurfaceFrom(w, h, SDL_PIXELFORMAT_ARGB8888, p, w*4); int ok = s && SDL_SaveBMP(s, path); SDL_DestroySurface(s); free(p); return ok; }
 static void script(void), take_shot(void);
-/* The game advances at least one step of 1/60 s per picture, so it must not see more than 60 a second. */
+/* The game moves by at least one step per picture, see game.c: it must not show more than 30 a second (the ATI edition: 60). */
+#ifdef GAME_ATI
+#define STEP 16667
+#else
+#define STEP 33333
+#endif
+int g_film; static u64 next; static u32 steps;
+u32 video_steps(void) { u32 n = steps; steps = 0; return n < 1 ? 1 : n > 4 ? 4 : n; }
+void video_restart(void) { steps = 0; next = now_us() + STEP; }
 void video_swap(void) {
 #ifdef GAME_ATI
     ati_frame();
 #endif
-    static u64 next; int w, h; script(); take_shot(); SDL_GetWindowSizeInPixels(win, &w, &h); if (!hidden) { gl_present(w, h, opt.stretch); SDL_GL_SwapWindow(win); }
-    if (paced) { u64 t = now_us(); if (next > t && next < t + 50000) sleep_us(next - t); t = now_us(); next = next + 16600 < t ? t + 16600 : next + 16667; }
+    int w, h; script(); take_shot(); SDL_GetWindowSizeInPixels(win, &w, &h); if (!hidden) { gl_present(w, h, opt.stretch); SDL_GL_SwapWindow(win); }
+    if (!g_film) { u64 t = now_us(); if (!next || next > t + 2*STEP) next = t; while (t < next) { sleep_us(next - t); t = now_us(); } u64 n = (t - next)/STEP + 1; next += n*STEP; steps += (u32)n; }
     timers_run(); sound_poll();
 }
 /* ---- test script: lines "ms command": key NAME [ms], pad ..., shot FILE, speed N, peek/poke, quit */

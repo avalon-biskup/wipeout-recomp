@@ -36,6 +36,8 @@ void app_error(const char *msg);
 _Noreturn void quit(int code);
 /* video.c */
 extern int g_wide;                                          /* picture shape in thousandths: 1333 = 4:3 */
+extern int g_film;                                          /* a film is shown, which keeps its own time */
+u32 video_steps(void); void video_restart(void);            /* thirtieths of a second shown since the last call, 1 to 4; forget the time spent loading */
 void video_init(void); void video_swap(void); void video_done(void); int video_shot(const char *path);
 const u8 *key_state(void);
 /* gl.c: the picture is drawn at a multiple of the game's resolution */
@@ -51,7 +53,7 @@ void gl_read(u32 *argb, int w, int h);                       /* the picture, sca
 void gl_present(int win_w, int win_h, int stretch);
 /* movie.c: plays the film in the picture; returns when it ends or a key is pressed */
 void movie_play(const char *guest_path);
-u32 file_size(u32 handle); void ati_frame(void); void sound_film(s16 *pcm, u32 frames);
+u32 file_size(u32 handle); void ati_frame(void); void sound_film(s16 *pcm, u32 frames); void sound_film_music(int on);
 FILE *open_guest(const char *w, int write);
 /* sound.c */
 void sound_poll(void); void sound_done(void);

@@ -63,6 +63,8 @@ Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 - `runtime/`: `main.c` options and memory, `kernel.c` Windows and files, `ddraw.c` DirectDraw and Direct3D, `ati.c` all that only the ATI edition uses, `gl.c` drawing, `video.c` window, keys and pictures, `pad.c` controllers, `sound.c` effects and CD music, `movie.c` films (MPEG sound by `minimp3/`, CC0).
 - Each game keeps `game/` and `save/` in `2097/` or `xl/` of the launcher's data folder.
 - `--root DIR --save DIR` say where; `--ratio`, `--scale N`, `--sharp`, `--light PERCENT`, `--controller ID`, `--buttons MAP`, `--window WxH`, `--fullscreen`, `--no-intro`; `--script FILE` replays `<ms> key NAME [ms]`, `pad ...`, `shot FILE`, `quit`; `-v` logs, `-v -v` logs every call.
+- Races and menus show 30 pictures a second: the game moves by 1/30 s or more with each one, so more pictures make it run too fast (`game.c`, `FN_STEP`).
+- The films of both PC discs have no sound. The disc's first music track is played with them (`sound_film_music`), which the original did not do.
 - `ati.c`, `games/ati.*` and `GAME_ATI` are for the ATI 3D Rage edition of the first game. It runs, but no script builds it and the launcher does not take it.
 
 ## Track editor
