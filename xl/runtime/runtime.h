@@ -56,8 +56,8 @@ FILE *open_guest(const char *w, int write);
 /* sound.c */
 void sound_poll(void); void sound_done(void);
 /* pad.c */
-typedef struct { int on; float x, y, l, r; u32 buttons; } padstate; /* sticks -1..1, triggers 0..1, buttons by SDL number */
+typedef struct { int on; float x, y, l, r; u32 buttons; } padstate; /* sticks -1..1, triggers 0..1, buttons as in ../../runtime/padmap.h */
 void pad_init(void); void pad_tick(void); const padstate *pad_get(void); void pad_script(const char *line); void pad_key(int dik, int on); void pad_rumble(float lo, float hi, u32 ms);
 int pad_watch(void);
 /* set by the command line and settings */
-extern struct options { const char *root, *save, *script; int wide, scale, full, win_w, win_h, intro, filter, vsync, controller, stretch, light; } opt;
+extern struct options { const char *root, *save, *script, *buttons; int wide, scale, full, win_w, win_h, intro, filter, vsync, controller, stretch, light; } opt;

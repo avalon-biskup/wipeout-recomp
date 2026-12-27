@@ -42,7 +42,7 @@ are not enough; 2097 and XL also run from those, but without music. 2097 and XL 
 If you had the earlier version: unpack this one over it, or copy its "save", "extracted" and "CD" folders here.
 Settings and the first game's saves are in the "save" folder, the others' in "2097\save" and "xl\save"; the log is wipeout.log.
 First game: thrust is Shift (or Ctrl), fire Alt, airbrakes Z and X, view Tab, pause P. 2097 and XL: their Options menu shows and
-changes the keys. Alt+Enter: full screen. Gamepads work; the launcher lets you pick one. Windows may warn that the program is not signed: More info, then Run anyway.
+changes the keys. Alt+Enter: full screen. Gamepads work; in the launcher you pick one and choose what its buttons do. Windows may warn that the program is not signed: More info, then Run anyway.
 R
 fi
 Z="$OUT/$N for Windows.zip"; rm -f $Z; ditto -c -k --norsrc --noextattr --keepParent $D $Z

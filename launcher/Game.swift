@@ -55,6 +55,7 @@ struct Settings: Equatable {
     var title = Title.wipeout
     var release = Title.w2097   // which of 2097 and XL their entry stands for
     var controller = Controller.any
+    var buttons = ButtonMap(later: false), laterButtons = ButtonMap(later: true)     // the first game's, and those of 2097 and XL
     var fullscreen = false
     var shape = Shape.classic
     var windowSize = WindowSize(960, 720)
@@ -81,6 +82,7 @@ struct Settings: Equatable {
         title = d.string(forKey: "title").flatMap(Title.init) ?? title; release = d.string(forKey: "release").flatMap(Title.init) ?? release; light = Light(rawValue: d.integer(forKey: "light")) ?? light
         let id = d.integer(forKey: "controller")
         controller = id == 0 ? .any : id == -1 ? .none : Controller(id: id, name: d.string(forKey: "controllerName") ?? "Controller")
+        buttons.read(d.string(forKey: "buttons") ?? ""); laterButtons.read(d.string(forKey: "laterButtons") ?? "")
         let size = d.string(forKey: "window").flatMap { WindowSize($0) }
         windowSize = size.flatMap { shape.sizes.contains($0) ? $0 : nil } ?? shape.sizes[min(1, shape.sizes.count - 1)]
     }
@@ -96,11 +98,18 @@ struct Settings: Equatable {
         d.set(shape.rawValue, forKey: "shape"); d.set(windowSize.argument, forKey: "window"); d.set(fullscreen, forKey: "fullscreen")
         d.set(upscaling, forKey: "upscaling"); d.set(smooth, forKey: "smooth"); d.set(enhanced, forKey: "enhanced"); d.set(intro, forKey: "intro")
         d.set(title.rawValue, forKey: "title"); d.set(release.rawValue, forKey: "release"); d.set(controller.id, forKey: "controller"); d.set(controller.name, forKey: "controllerName")
+        d.set(buttons.text, forKey: "buttons"); d.set(laterButtons.text, forKey: "laterButtons")
         d.set(sharp, forKey: "sharp"); d.set(smoothTextures, forKey: "smoothTextures"); d.set(light.rawValue, forKey: "light")
     }
 
+    /// The button map of the game shown.
+    var map: ButtonMap {
+        get { title == .wipeout ? buttons : laterButtons }
+        set { if title == .wipeout { buttons = newValue } else { laterButtons = newValue } }
+    }
+
     var arguments: [String] {
-        ["--ratio", shape.rawValue, "--controller", "\(controller.id)", intro ? "--intro" : "--no-intro"]
+        ["--ratio", shape.rawValue, "--controller", "\(controller.id)", "--buttons", map.text, intro ? "--intro" : "--no-intro"]
             + (fullscreen ? ["--fullscreen"] : ["--window", windowSize.argument])
             + (title == .wipeout ? ["--metalfx", upscaling && enhanced ? "on" : "off"]
                : ["--scale", sharp ? "4" : "1", "--light", "\(light.rawValue)"] + (smoothTextures ? [] : ["--sharp"]))
@@ -131,6 +140,10 @@ final class Launcher: ObservableObject {
     /// The controllers connected now.
     @Published private(set) var controllers: [Controller] = []
     private var watch: Process?
+    private let orders = Pipe()     // what the watching engine is told
+    /// The action that waits for a button, and the model that a button was last pressed on.
+    @Published private(set) var remapping: Action?
+    private var lastUsed: Int?
     let defaults: UserDefaults
 
     init(defaults: UserDefaults = .standard) {
@@ -164,7 +177,7 @@ final class Launcher: ObservableObject {
         guard watch == nil else { return }
         let p = Process(), out = Pipe(); var text = ""
         p.executableURL = Self.engine(.w2097); p.arguments = ["--controllers"]
-        p.standardInput = Pipe(); p.standardOutput = out; p.standardError = FileHandle.nullDevice
+        p.standardInput = orders; p.standardOutput = out; p.standardError = FileHandle.nullDevice
         out.fileHandleForReading.readabilityHandler = { h in
             let d = h.availableData; if d.isEmpty { h.readabilityHandler = nil; return }
             let more = String(decoding: d, as: UTF8.self)
@@ -172,11 +185,22 @@ final class Launcher: ObservableObject {
                 text += more
                 while let end = text.range(of: text.hasPrefix("\n") ? "\n" : "\n\n") {
                     let lines = text[..<end.lowerBound].split(separator: "\n"); text.removeSubrange(..<end.upperBound)
+                    if let w = lines.first?.split(separator: " "), w.count == 3, w[0] == "press" { self.pressed(String(w[2]), on: Int(w[1]) ?? 0); continue }
                     self.controllers = lines.compactMap { l in let w = l.split(separator: " ", maxSplits: 1); return w.count == 2 ? Int(w[0]).map { Controller(id: $0, name: String(w[1])) } : nil }
                 }
             }
         }
         if (try? p.run()) != nil { watch = p }
+    }
+
+    /// The model whose button names are shown.
+    var shownModel: Int { settings.controller.id > 0 ? settings.controller.id : lastUsed ?? controllers.first?.id ?? 0 }
+    func order(_ line: String) { if watch?.isRunning == true { try? orders.fileHandleForWriting.write(contentsOf: Data((line + "\n").utf8)) } }
+    /// Waits for a button for this action; nil: stops waiting.
+    func remap(_ action: Action?) { remapping = action; order(action == nil ? "stop" : "listen") }
+    private func pressed(_ button: String, on model: Int) {
+        guard let action = remapping, ButtonMap.names[button] != nil, settings.controller.id == 0 || settings.controller.id == model else { return }
+        lastUsed = model; settings.map.assign(button, to: action); remap(nil)
     }
 
     func chooseFiles() {

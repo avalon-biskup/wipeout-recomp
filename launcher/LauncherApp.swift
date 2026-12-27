@@ -38,6 +38,7 @@ struct LauncherApp: App {
 struct LauncherView: View {
     @EnvironmentObject private var game: Launcher
     @State private var dropTargeted = false
+    @State private var showsButtons = false
 
     var body: some View {
         VStack(spacing: 0) {
@@ -59,6 +60,7 @@ struct LauncherView: View {
         .onChange(of: game.settings) { game.saveSettings() }
         .onChange(of: game.settings.title) { game.error = nil; game.checkFiles() }
         .onAppear { game.watchControllers() }
+        .sheet(isPresented: $showsButtons, onDismiss: { game.remap(nil) }) { ButtonsView().environmentObject(game) }
         .dropDestination(for: URL.self) { urls, _ in
             guard let url = urls.first else { return false }
             game.use(url)
@@ -104,7 +106,7 @@ struct LauncherView: View {
                     ForEach(game.settings.shape.sizes) { Text($0.label).tag($0) }
                 }.disabled(game.settings.fullscreen)
             }
-            Row("Controller") {
+            Row("Controller", beside: Button("Buttons…") { showsButtons = true }.disabled(game.settings.controller == .none).help("Choose what each button does")) {
                 Picker("Controller", selection: $game.settings.controller) {
                     ForEach(game.controllerChoices) { c in Text(game.isConnected(c) ? c.name : c.name + " (off)").tag(c) }
                 }
@@ -190,14 +192,15 @@ private struct Group<Content: View>: View {
     }
 }
 
-private struct Row<Content: View>: View {
-    let label: String
+private struct Row<Content: View, Beside: View>: View {
+    let label: String, beside: Beside
     @ViewBuilder let content: Content
-    init(_ label: String, @ViewBuilder content: () -> Content) { self.label = label; self.content = content() }
+    init(_ label: String, beside: Beside = EmptyView(), @ViewBuilder content: () -> Content) { self.label = label; self.beside = beside; self.content = content() }
     var body: some View {
         HStack {
             Text(label).accessibilityHidden(true)
             Spacer()
+            beside
             content.labelsHidden().frame(width: 160, alignment: .trailing)
         }.frame(height: 24)
     }

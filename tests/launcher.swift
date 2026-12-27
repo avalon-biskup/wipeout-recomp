@@ -27,6 +27,7 @@ enum LauncherTest {
         let fm = FileManager.default; try! fm.createDirectory(at: Launcher.saves(.wipeout), withIntermediateDirectories: true)
         try! "2\n".write(to: Launcher.saves(.wipeout).appendingPathComponent("ratio"), atomically: true, encoding: .utf8)
         let l = Launcher(defaults: d); precondition(l.settings.shape == .tall, "old choice not taken over")
+        setenv("RC_PAD", "Test pad,45e,2e0", 1)       // for the engine that the window starts to watch the controllers
         let host = NSHostingView(rootView: LauncherView().environmentObject(l))
         host.frame = NSRect(x: 0, y: 0, width: 740, height: 752)
         let window = NSWindow(contentRect: host.frame, styleMask: [.borderless], backing: .buffered, defer: false)
@@ -60,6 +61,26 @@ enum LauncherTest {
         l.saveSettings(); precondition(Launcher(defaults: d).settings == l.settings, "not remembered")
         l.settings.fullscreen = true; print(l.settings.arguments); l.settings.fullscreen = false
 
+        // the button map: its rules, then a made-up controller whose buttons are pressed through the engine that watches
+        var m = ButtonMap(later: true); let standard = m.text; print(standard)
+        m.assign("b", to: .thrust); precondition(m.buttons[.thrust] == ["b"] && m.buttons[.drop] == ["a"], "not swapped")
+        m.assign("lefttrigger", to: .fire); precondition(m.buttons[.left] == ["leftshoulder"] && m.buttons[.fire] == ["lefttrigger"], "not taken")
+        m.assign("leftshoulder", to: .left); precondition(m.buttons[.left] == ["leftshoulder"])
+        var n = ButtonMap(later: true); n.read(m.text); precondition(n == m); for bad in ["", "thrust=a", m.text.replacingOccurrences(of: "thrust=b", with: "thrust=dpup"), m.text + ",fire=x"] { n.read(bad); precondition(n == m, bad) }
+        m.reset(); precondition(m.text == standard && m.isStandard)
+        precondition(m.label(.thrust, model: 0x054c0ce6) == "Cross" && m.label(.thrust, model: 0x057e2009) == "B" && m.label(.left, model: 0) == "LB or LT")
+        l.watchControllers(); let fake = 0x045e02e0
+        for _ in 0..<100 where !l.controllers.contains(where: { $0.id == fake }) { try? await Task.sleep(for: .milliseconds(100)) }
+        unsetenv("RC_PAD"); l.settings.controller = l.controllers.first { $0.id == fake }!
+        let sheet = NSHostingView(rootView: ButtonsView().environmentObject(l)); sheet.frame = NSRect(x: 0, y: 0, width: 400, height: 400)
+        let sheetWindow = NSWindow(contentRect: sheet.frame, styleMask: [.borderless], backing: .buffered, defer: false); sheetWindow.contentView = sheet; await snap(sheet, "9buttons")
+        func press(_ b: String) async { try? await Task.sleep(for: .milliseconds(700)); l.order("pad down " + b); try? await Task.sleep(for: .milliseconds(200)); l.order("pad up " + b); l.order(l.remapping == nil ? "stop" : "listen"); try? await Task.sleep(for: .milliseconds(200)) }
+        l.remap(.thrust); await snap(sheet, "9waiting"); await press("dpup"); precondition(l.remapping == .thrust, "the D-pad was taken"); await press("righttrigger")
+        precondition(l.remapping == nil && l.settings.map.buttons[.thrust] == ["righttrigger"] && l.settings.map.buttons[.right] == ["rightshoulder"], "not remapped: \(l.settings.map.text)")
+        await press("y"); precondition(l.settings.map.buttons[.thrust] == ["righttrigger"], "remapped without being asked")
+        l.settings.title = .w2097; precondition(l.settings.map.isStandard, "both games changed"); l.remap(.pause); await press("back"); precondition(l.settings.map.buttons[.pause] == ["back"]); await snap(sheet, "9buttons2097"); l.settings.title = .wipeout; l.checkFiles()
+        l.saveSettings(); precondition(Launcher(defaults: d).settings == l.settings, "buttons not remembered"); print(l.settings.arguments); l.settings.controller = .any
+
         l.play(); precondition(l.running, l.error ?? "not started")
         while l.running { try? await Task.sleep(for: .milliseconds(100)) }
         print(try! String(contentsOf: Launcher.log, encoding: .utf8)); precondition(l.error == nil, l.error!)
@@ -70,7 +91,7 @@ enum LauncherTest {
             precondition(l.error == nil, l.error!)
             for n in ["a", "b"] { try! fm.moveItem(at: out.appendingPathComponent("xl-\(n).bmp"), to: out.appendingPathComponent("\(title.rawValue)-\(n).bmp")) }
         }
-        l.watchControllers(); try? await Task.sleep(for: .seconds(3)); print("controllers:", l.controllers.map(\.name)); await snap(host, "8controllers")
+        print("controllers:", l.controllers.map(\.name)); await snap(host, "8controllers")
         d.removePersistentDomain(forName: "wipeout.launcher.test"); print("launcher ok"); exit(0)
     }
 }

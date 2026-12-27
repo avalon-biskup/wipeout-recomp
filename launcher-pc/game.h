@@ -1,5 +1,6 @@
 // The launcher's settings, and starting the games: the same choices as launcher/Game.swift.
 #pragma once
+#include "buttons.h"
 #include "gamedata.h"
 #include <SDL3/SDL.h>
 #include <algorithm>
@@ -24,7 +25,10 @@ inline const std::pair<int, const char *> lights[3] = {{100, "Original"}, {140, 
 
 struct Settings {
     bool fullscreen = false, doubled = true, smooth = true, enhanced = true, intro = true, sharp = true, soft = true; int shape = 0, light = 0; Size window = {960, 720};      // sharp, soft, light: 2097 and XL
-    gamedata::Title title = gamedata::First, release = gamedata::W2097; Controller controller;
+    gamedata::Title title = gamedata::First, release = gamedata::W2097; Controller controller; ButtonMap buttons{false}, laterButtons{true};      // the first game's, and those of 2097 and XL
+    /// The button map of the game shown.
+    ButtonMap &map() { return title == gamedata::First ? buttons : laterButtons; }
+    const ButtonMap &map() const { return title == gamedata::First ? buttons : laterButtons; }
     bool operator==(const Settings &) const = default;
     /// The sizes this screen has room for.
     static std::vector<Size> choices(int shape) { std::vector<Size> v; for (auto s : sizes[shape]) if (v.empty() || !screen.w || (s.w <= screen.w && s.h + 32 <= screen.h)) v.push_back(s); return v; }
@@ -39,15 +43,16 @@ struct Settings {
         auto flag = [&](const char *k, bool &b) { if (v.count(k)) b = SDL_atoi(v[k].c_str()) != 0; }; flag("fullscreen", fullscreen); flag("double", doubled); flag("smooth", smooth); flag("enhanced", enhanced); flag("intro", intro); flag("sharp", sharp); flag("softtextures", soft);
         for (int i = 0; i < gamedata::Titles; i++) if (v["title"] == gamedata::keys[i]) title = (gamedata::Title)i; if (v["release"] == gamedata::keys[gamedata::XL]) release = gamedata::XL; for (int i = 0; i < 3; i++) if (SDL_atoi(v["light"].c_str()) == lights[i].first) light = i;
         if (int id = SDL_atoi(v["controller"].c_str())) controller = {id, id == -1 ? "Keyboard only" : v["controllername"]};
+        buttons.read(v["buttons"]); laterButtons.read(v["laterbuttons"]);
         for (int i = 0; i < 3; i++) if (v["shape"] == shapes[i]) shape = i;
         auto c = choices(); Size s = {0, 0}; SDL_sscanf(v["window"].c_str(), "%dx%d", &s.w, &s.h); window = std::find(c.begin(), c.end(), s) != c.end() ? s : c[std::min<size_t>(1, c.size() - 1)];
     }
     bool save(const std::string &saves) const {
-        std::string t = std::string("shape=") + shapes[shape] + "\nwindow=" + window.argument() + "\ntitle=" + gamedata::keys[title] + "\nrelease=" + gamedata::keys[release] + "\nlight=" + std::to_string(lights[light].first) + "\ncontroller=" + std::to_string(controller.id) + "\ncontrollername=" + controller.name + "\n"; for (auto &[k, b] : {std::pair{"fullscreen", fullscreen}, {"double", doubled}, {"smooth", smooth}, {"enhanced", enhanced}, {"intro", intro}, {"sharp", sharp}, {"softtextures", soft}}) t += std::string(k) + (b ? "=1\n" : "=0\n");
+        std::string t = std::string("shape=") + shapes[shape] + "\nwindow=" + window.argument() + "\ntitle=" + gamedata::keys[title] + "\nrelease=" + gamedata::keys[release] + "\nlight=" + std::to_string(lights[light].first) + "\ncontroller=" + std::to_string(controller.id) + "\ncontrollername=" + controller.name + "\nbuttons=" + buttons.text() + "\nlaterbuttons=" + laterButtons.text() + "\n"; for (auto &[k, b] : {std::pair{"fullscreen", fullscreen}, {"double", doubled}, {"smooth", smooth}, {"enhanced", enhanced}, {"intro", intro}, {"sharp", sharp}, {"softtextures", soft}}) t += std::string(k) + (b ? "=1\n" : "=0\n");
         SDL_CreateDirectory(saves.c_str()); return SDL_SaveFile((saves + "/launcher.ini").c_str(), t.data(), t.size());
     }
     std::vector<std::string> arguments() const {
-        std::vector<std::string> a = {"--ratio", shapes[shape], "--controller", std::to_string(controller.id), intro ? "--intro" : "--no-intro"};
+        std::vector<std::string> a = {"--ratio", shapes[shape], "--controller", std::to_string(controller.id), "--buttons", map().text(), intro ? "--intro" : "--no-intro"};
         if (title == gamedata::First) { a.push_back("--metalfx"); a.push_back(doubled && enhanced ? "on" : "off"); } else { for (auto s : {"--scale", sharp ? "4" : "1", "--light"}) a.push_back(s); a.push_back(std::to_string(lights[light].first)); if (!soft) a.push_back("--sharp"); }
         if (fullscreen) a.push_back("--fullscreen"); else { a.push_back("--window"); a.push_back(window.argument()); } return a;
     }

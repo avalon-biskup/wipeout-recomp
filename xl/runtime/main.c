@@ -132,7 +132,7 @@ int main(int argc, char **argv) {
     for (int k = 1; k < argc; k++) { const char *o = argv[k], *v = k + 1 < argc ? argv[k+1] : ""; int one = 0;
         if (!strcmp(o, "--controllers")) return pad_watch();
         else if (!strcmp(o, "--root")) opt.root = v; else if (!strcmp(o, "--save")) opt.save = v; else if (!strcmp(o, "--script")) opt.script = v;
-        else if (!strcmp(o, "--ratio")) opt.wide = shape(v); else if (!strcmp(o, "--scale")) opt.scale = atoi(v); else if (!strcmp(o, "--controller")) opt.controller = atoi(v); else if (!strcmp(o, "--light")) opt.light = atoi(v);
+        else if (!strcmp(o, "--ratio")) opt.wide = shape(v); else if (!strcmp(o, "--scale")) opt.scale = atoi(v); else if (!strcmp(o, "--controller")) opt.controller = atoi(v); else if (!strcmp(o, "--buttons")) opt.buttons = v; else if (!strcmp(o, "--light")) opt.light = atoi(v);
         else if (!strcmp(o, "--window")) sscanf(v, "%dx%d", &opt.win_w, &opt.win_h);
         else { one = 1; if (!strcmp(o, "--fullscreen")) opt.full = 1; else if (!strcmp(o, "--no-intro")) opt.intro = 0; else if (!strcmp(o, "--intro")) opt.intro = 1;
             else if (!strcmp(o, "--no-vsync")) opt.vsync = 0; else if (!strcmp(o, "--sharp")) opt.filter = 0; else if (!strcmp(o, "--stretch")) opt.stretch = 1; else if (!strcmp(o, "-v")) g_verbose++;

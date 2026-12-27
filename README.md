@@ -26,12 +26,13 @@ Unchanged steps are skipped. `tools/common.sh` holds what the scripts share, `CM
 - It looks for the CD image in there and copies it to `~/Library/Application Support/Wipeout` (`CD/`, and the disc's files in `extracted/`, about 550 MB). The game checks for its original CD at startup, music tracks included, so an `.iso` or the game's files alone are refused, and so is any other version of the game. 2097 and XL accept those too, without music.
 - All the PC discs that Redump lists were tried: Wipeout (Europe, Alt, Alt 2, USA), 2097 (Europe, Alt, Alt 2, Alt 3) and XL (USA, Alt). "Wip3out (Press CD)" has no game on it, and the ATI 3D Rage edition of Wipeout is another program: the launcher refuses both and says why.
 - 2097 and XL are one entry, which starts the program of the copy you added (the last one, if you added both). Each keeps its own saves.
-- It starts `Contents/MacOS/engine` with `--ratio`, `--metalfx`, `--controller`, `--window WxH` or `--fullscreen`, `--intro` or `--no-intro`, and `WIPEOUT_30` or `WIPEOUT_CLASSIC` in the environment. The log is `~/Library/Logs/Wipeout/game.log`.
+- "Buttons…" beside the controller chooses what each button does in a race, for the first game and for 2097 / XL separately (`Buttons.swift`). A button that already had an action changes places. Steering and the menus stay as they are.
+- It starts `Contents/MacOS/engine` with `--ratio`, `--metalfx`, `--controller`, `--buttons thrust=a,fire=x+b,...` (SDL's button names, read by `runtime/padmap.h`), `--window WxH` or `--fullscreen`, `--intro` or `--no-intro`, and `WIPEOUT_30` or `WIPEOUT_CLASSIC` in the environment. The log is `~/Library/Logs/Wipeout/game.log`.
 - `tests/launcher.sh APP OUT` checks it unseen: wrong and right copies, settings, and a race started through it.
 
 ## Windows and Linux launcher
 `launcher-pc/` (C++, SDL3) is one program for both, with the Mac launcher's look, choices and rules; "Double resolution" stands for MetalFX. A change to `launcher/GameData.swift` belongs in `gamedata.cpp` too.
-- `gamedata.cpp` finds and copies the CD image (zips with `miniz/`, MIT; `.7z` and `.rar` must be unpacked first), `game.h` settings and starting the engine, `draw.h` draws everything (Roboto, OFL), `main.cpp` the window: mouse, keyboard, gamepad, files dropped on it. A desktop without a file dialog gets a built-in one.
+- `buttons.h` holds the button map's rules, as `launcher/Buttons.swift` does. `gamedata.cpp` finds and copies the CD image (zips with `miniz/`, MIT; `.7z` and `.rar` must be unpacked first), `game.h` settings and starting the engine, `draw.h` draws everything (Roboto, OFL), `main.cpp` the window: mouse, keyboard, gamepad, files dropped on it. A desktop without a file dialog gets a built-in one.
 - Windows keeps `save/`, `CD/`, `extracted/` and `wipeout.log` in the program's own folder; the game is `engine.exe` there. Linux keeps them in `~/.local/share/Wipeout`, with `game.log`. Settings are in `save/launcher.ini`.
 - `tests/launcher-pc.sh linux|windows OUT` does the Mac test's checks (Windows through CrossOver).
 
@@ -40,7 +41,7 @@ The same screen switches MetalFX upscaling on or off (up/down, M, click, or game
 `./play.sh --ratio 16:9 --metalfx on` skips it. The original intro then plays (Enter, Space, Esc, or gamepad A/Start skips it);
 `--no-intro` goes straight to the game.
 
-## Controls (game defaults; rebind in Options)
+## Controls (game defaults; rebind keys in Options, controller buttons in the launcher)
 | Action | Keyboard | Gamepad |
 |---|---|---|
 | Steer / pitch | arrows | d-pad / left stick |
@@ -48,11 +49,12 @@ The same screen switches MetalFX upscaling on or off (up/down, M, click, or game
 | Fire | Alt | X / B |
 | Airbrakes | Z, X | shoulders / triggers |
 | View | Tab | Y |
-| Pause | P | |
-| Select / back | Enter / Esc | Start / Back |
+| Pause | P | Start |
+| Select / back | Enter / Esc | A or Start / Back |
 | View size | F1-F3 | |
 | Fullscreen | Cmd+Enter | |
 
+In 2097 and XL, X fires and B drops the weapon.
 Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 
 ## Wipeout 2097 and XL
@@ -60,7 +62,7 @@ Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 - `tools/program.py` takes the program out of a disc, `tools/analyze.py` finds its functions, `tools/recomp.py` writes the C, `tools/look.py` disassembles for reading. `games/NAME.h` and `NAME.patches` hold what differs between the games.
 - `runtime/`: `main.c` options and memory, `kernel.c` Windows and files, `ddraw.c` DirectDraw and Direct3D, `ati.c` all that only the ATI edition uses, `gl.c` drawing, `video.c` window, keys and pictures, `pad.c` controllers, `sound.c` effects and CD music, `movie.c` films (MPEG sound by `minimp3/`, CC0).
 - Each game keeps `game/` and `save/` in `2097/` or `xl/` of the launcher's data folder.
-- `--root DIR --save DIR` say where; `--ratio`, `--scale N`, `--sharp`, `--light PERCENT`, `--controller ID`, `--window WxH`, `--fullscreen`, `--no-intro`; `--script FILE` replays `<ms> key NAME [ms]`, `pad ...`, `shot FILE`, `quit`; `-v` logs, `-v -v` logs every call.
+- `--root DIR --save DIR` say where; `--ratio`, `--scale N`, `--sharp`, `--light PERCENT`, `--controller ID`, `--buttons MAP`, `--window WxH`, `--fullscreen`, `--no-intro`; `--script FILE` replays `<ms> key NAME [ms]`, `pad ...`, `shot FILE`, `quit`; `-v` logs, `-v -v` logs every call.
 - `ati.c`, `games/ati.*` and `GAME_ATI` are for the ATI 3D Rage edition of the first game. It runs, but no script builds it and the launcher does not take it.
 
 ## Track editor

@@ -10,6 +10,7 @@
 #endif
 #include <SDL3/SDL.h>
 #include <SDL3/SDL_main.h>
+#include "padmap.h"
 static SDL_Window*win; static SDL_Renderer*ren; static SDL_Texture*tex; int mouse_dx,mouse_dy,mouse_btn,mouse_x=160,mouse_y=100; const char*script_path; static u32 fb[852*400]; static u64 t0; int vid_43; // vid_43: show a plain 320x200 picture whatever the ratio
 int win_w,win_h,win_full; // --window, --fullscreen
 static void fullscreen(int on){ SDL_SetWindowFullscreen(win,on); if(on)SDL_HideCursor(); else SDL_ShowCursor(); }
@@ -33,18 +34,26 @@ static SDL_Gamepad*shaking;
 static void pad_rumble(SDL_Gamepad*g,u64 used){
     static u64 next; static Uint16 ol,oh; u64 t=now_ns(); if(t<next)return; next=t+16000000ull; float l=0,h=0; if(t-used<20000000000ull)rumble_mix(&l,&h);
     static u64 sent; if(g!=shaking){ if(shaking)SDL_RumbleGamepad(shaking,0,0,0); shaking=g; ol=oh=0; } Uint16 L=(Uint16)(l*65535),H=(Uint16)(h*65535); if(L==ol&&H==oh&&(!(L|H)||t-sent<100000000ull))return; sent=t; ol=L;oh=H; SDL_RumbleGamepad(g,L,H,L|H?250:0); }
+const char*pad_buttons; // --buttons, see padmap.h
 int pad_model;      // --controller: 0 any, -1 none, or one model (its maker's number << 16 | its own)
 // Every controller plays: the first in the list may be one that nobody holds. The motors are those of the last one used.
 static void pad_tick(void){
     static u64 used,scan; static SDL_Gamepad*pads[8],*last; static u8 was[16]; u64 t=now_ns(); if(pad_model==-1)return;
     for(int i=0;i<8;i++) if(pads[i]&&!SDL_GamepadConnected(pads[i])){ if(last==pads[i])last=0; if(shaking==pads[i])shaking=0; SDL_CloseGamepad(pads[i]); pads[i]=0; }
     if(t>=scan){ scan=t+1000000000ull; int n=0; SDL_JoystickID*id=SDL_GetGamepads(&n); for(int k=0;id&&k<n;k++) if(!SDL_GetGamepadFromID(id[k])&&(!pad_model||pad_model==(int)((u32)SDL_GetGamepadVendorForID(id[k])<<16|SDL_GetGamepadProductForID(id[k])))) for(int i=0;i<8;i++) if(!pads[i]){ pads[i]=SDL_OpenGamepad(id[k]); if(pads[i])WARN("gamepad: %s\n",SDL_GetGamepadName(pads[i])); break; } SDL_free(id); }
-    static const u16 keys[]={0x14b,0x14d,0x148,0x150,29,56,15,44,45,28,1}; enum{N=sizeof keys/sizeof*keys}; u8 on[N]={0};
-    for(int i=0;i<8;i++){ SDL_Gamepad*g=pads[i]; if(!g)continue; if(!last)last=g;
-        #define B(b) SDL_GetGamepadButton(g,SDL_GAMEPAD_BUTTON_##b)
-        #define A(a) SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_##a)
-        int x=A(LEFTX),y=A(LEFTY); const int m[N]={ B(DPAD_LEFT)||x<-12000,B(DPAD_RIGHT)||x>12000,B(DPAD_UP)||y<-16000,B(DPAD_DOWN)||y>16000,B(SOUTH),B(WEST)||B(EAST),B(NORTH),B(LEFT_SHOULDER)||A(LEFT_TRIGGER)>8000,B(RIGHT_SHOULDER)||A(RIGHT_TRIGGER)>8000,B(START),B(BACK) };
-        for(int k=0;k<N;k++) if(m[k]){ on[k]=1; used=t; last=g; } }
+    // In the menus every button has its fixed key; in a race the buttons do what --buttons says.
+    enum{THRUST,FIRE,VIEW,LEFT,RIGHT,PAUSE,ACTS, ENTER=9,ESC,P,N}; static const char*const names[ACTS]={"thrust","fire","view","left","right","pause"}; static const u16 keys[N]={0x14b,0x14d,0x148,0x150,29,56,15,44,45,28,1,25};
+    static Uint32 menu[N]={PAD_BIT(DPAD_LEFT),PAD_BIT(DPAD_RIGHT),PAD_BIT(DPAD_UP),PAD_BIT(DPAD_DOWN),PAD_BIT(SOUTH),PAD_BIT(WEST)|PAD_BIT(EAST),PAD_BIT(NORTH),PAD_BIT(LEFT_SHOULDER)|PAD_LT,PAD_BIT(RIGHT_SHOULDER)|PAD_RT,PAD_BIT(START)|PAD_BIT(SOUTH),PAD_BIT(BACK)},race[N],pause;
+    if(!pause){ Uint32 act[ACTS]; memcpy(act,menu+4,5*sizeof*act); act[PAUSE]=PAD_BIT(START); pad_map(pad_buttons,names,ACTS,act); memcpy(race,menu,sizeof race); memcpy(race+4,act,5*sizeof*act); race[ENTER]=0; for(int k=0;k<ACTS;k++)race[ESC]&=~act[k]; pause=act[PAUSE]|1u<<29; }
+    Uint32 held=0; u8 on[N]={0};
+    for(int i=0;i<8;i++){ SDL_Gamepad*g=pads[i]; if(!g)continue; if(!last)last=g; Uint32 h=pad_held(g); int x=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTX),y=SDL_GetGamepadAxis(g,SDL_GAMEPAD_AXIS_LEFTY),d[4]={x<-12000,x>12000,y<-16000,y>16000};
+        for(int k=0;k<4;k++) if(d[k]){ on[k]=1; h|=1u<<29; } if(h){ used=t; last=g; } held|=h&~(1u<<29); }
+    // A button held while a race begins or stops must not do its other job at once: Start would pause and continue. Pictures may stall in a race, so it ends a little late.
+    // The two words are the game's own: its pause menu is open, and its question whether to quit.
+    static u64 raced,paused; static int racing; static Uint32 block; if(pace_racing())raced=t; int now=raced&&t-raced<600000000ull&&!vid_43&&!r32(0x481e7c)&&!r32(0x481e50); if(now!=racing){ racing=now; block=now?held&(PAD_BIT(SOUTH)|PAD_BIT(EAST)|PAD_BIT(WEST)|PAD_BIT(START)|PAD_BIT(BACK)):held; } block&=held;
+    for(int k=0;k<N;k++){ Uint32 h=held&(racing?race:menu)[k]; if(h&~block||(h&&was[k]))on[k]=1; }
+    // Pause is Enter, which leaves the demo and the results and does nothing in a race, and then P.
+    static int wasp; int p=racing&&(held&~block&pause); if(p&&!wasp&&!paused)paused=t; wasp=p; if(paused){ u64 ms=(t-paused)/1000000; if(ms<60)on[ENTER]=1; if(ms>=90)on[P]=1; if(ms>=190)on[P]=0,paused=0; }
     for(int k=0;k<N;k++) if(on[k]!=was[k]){ was[k]=on[k]; sc(vid_43&&(keys[k]==28||keys[k]==29)?1:keys[k],on[k]); }
     if(getenv("WIPEOUT_VPAD"))used=t; if(last)pad_rumble(last,used);
 }
@@ -112,7 +121,7 @@ int vid_pick_ratio(int preset,int mfx){ // mfx: 1 on, 0 off, -1 as last time
 }
 static void run_script(u64 t){
     u32 ms=(u32)((t-t0)/1000000); while(iev<nev&&evs[iev].ms<=ms){ struct ev*e=&evs[iev++];
-        if(!strcmp(e->cmd,"down")||!strcmp(e->cmd,"up")) key(SDL_GetScancodeFromName(e->arg),e->cmd[0]=='d'); else if(!strcmp(e->cmd,"pad")){ int k=0; char d[8],b[32]; if(sscanf(e->arg,"%d %7s %31s",&k,d,b)==3&&k>=0&&k<4) SDL_SetJoystickVirtualButton(SDL_GetJoystickFromID(vpads[k]),SDL_GetGamepadButtonFromString(b),!strcmp(d,"down")); } else if(!strcmp(e->cmd,"shot"))shot(e->arg); else if(!strcmp(e->cmd,"peek")){u32 a=(u32)strtoul(e->arg,0,16);WARN("[%u] peek %x = %x\n",ms,a,r32(a));} else if(!strcmp(e->cmd,"mem")){FILE*f=fopen(e->arg,"wb");fwrite(M,1,0x2000000,f);fclose(f);} else if(!strcmp(e->cmd,"mshot")){ mfx_dump(e->arg); } else if(!strcmp(e->cmd,"pace")){ u32 n=vid_frames<1000?vid_frames:1000; n=n>300?300:n; double s=0,mx=0,var=0; for(u32 i=1;i<n;i++){ double d=(double)(vid_times[(vid_frames-i)&4095]-vid_times[(vid_frames-i-1)&4095])/1e6; s+=d; if(d>mx)mx=d; var+=(d-16.667)*(d-16.667);} WARN("pace: %.3f ms avg, %.2f max, rms dev %.2f\n",s/(n-1),mx,sqrt(var/(n-1))); } else if(!strcmp(e->cmd,"weapon"))w8(r32(0x48b104)+r32(0x480b64)*0xd8+0xa2,(u8)atoi(e->arg)); else if(!strcmp(e->cmd,"ai")){ u32 w=r32(0x494000+0x46c)+r32(0x480b64)*0xd8; w32(w+0xcc,0); w32(w+0xd4,0x11f8e0); } else if(!strcmp(e->cmd,"own")){ for(u32 i=0;i<20;i++){u32 w=r32(0x481fb4)+i*0x44; if((s16)r16(w)>0&&M[w+0x3f])w8(w+0x3d,1);} } else if(!strcmp(e->cmd,"quit")){WARN("script quit\n");quit_game(0);} else if(!strcmp(e->cmd,"trace")){WARN("trace:");for(int i=30;i>0;i--)WARN(" %x",c.trace[(c.ti-i)&255]);WARN("\n");} }
+        if(!strcmp(e->cmd,"down")||!strcmp(e->cmd,"up")) key(SDL_GetScancodeFromName(e->arg),e->cmd[0]=='d'); else if(!strcmp(e->cmd,"pad")){ int k=0; char d[8],b[32]; if(sscanf(e->arg,"%d %7s %31s",&k,d,b)==3&&k>=0&&k<4) { SDL_Joystick*j=SDL_GetJoystickFromID(vpads[k]); int dn=!strcmp(d,"down"),ax=SDL_GetGamepadAxisFromString(b); if(ax>=0)SDL_SetJoystickVirtualAxis(j,ax,dn?32767:-32768); else SDL_SetJoystickVirtualButton(j,SDL_GetGamepadButtonFromString(b),dn); } } else if(!strcmp(e->cmd,"shot"))shot(e->arg); else if(!strcmp(e->cmd,"peek")){u32 a=(u32)strtoul(e->arg,0,16);WARN("[%u] peek %x = %x\n",ms,a,r32(a));} else if(!strcmp(e->cmd,"mem")){FILE*f=fopen(e->arg,"wb");fwrite(M,1,0x2000000,f);fclose(f);} else if(!strcmp(e->cmd,"mshot")){ mfx_dump(e->arg); } else if(!strcmp(e->cmd,"pace")){ u32 n=vid_frames<1000?vid_frames:1000; n=n>300?300:n; double s=0,mx=0,var=0; for(u32 i=1;i<n;i++){ double d=(double)(vid_times[(vid_frames-i)&4095]-vid_times[(vid_frames-i-1)&4095])/1e6; s+=d; if(d>mx)mx=d; var+=(d-16.667)*(d-16.667);} WARN("pace: %.3f ms avg, %.2f max, rms dev %.2f\n",s/(n-1),mx,sqrt(var/(n-1))); } else if(!strcmp(e->cmd,"weapon"))w8(r32(0x48b104)+r32(0x480b64)*0xd8+0xa2,(u8)atoi(e->arg)); else if(!strcmp(e->cmd,"ai")){ u32 w=r32(0x494000+0x46c)+r32(0x480b64)*0xd8; w32(w+0xcc,0); w32(w+0xd4,0x11f8e0); } else if(!strcmp(e->cmd,"own")){ for(u32 i=0;i<20;i++){u32 w=r32(0x481fb4)+i*0x44; if((s16)r16(w)>0&&M[w+0x3f])w8(w+0x3d,1);} } else if(!strcmp(e->cmd,"quit")){WARN("script quit\n");quit_game(0);} else if(!strcmp(e->cmd,"trace")){WARN("trace:");for(int i=30;i>0;i--)WARN(" %x",c.trace[(c.ti-i)&255]);WARN("\n");} }
 }
 void vid_tick(u64 t){
     static u64 next; if(t<next)return; next=t-t%14268000ull+14268000ull; run_script(t);
