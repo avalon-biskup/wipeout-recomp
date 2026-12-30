@@ -68,11 +68,14 @@ struct Launcher {
 
     /// `own`: the folder with the launcher, ending in a separator.
     explicit Launcher(const std::string &own_) : own(own_) {
+        if (const char *d = SDL_getenv("RECOMPLAUNCHER_DATA"); d && *d) { support = d; SDL_CreateDirectory((support + "/logs").c_str()); log = support + "/logs/game.log"; }       // another launcher's place for all of it (--data sets it too)
+        else {
 #ifdef _WIN32       // as before the launcher: everything stays in the program's own folder
         support = own; while (support.size() > 3 && (support.back() == '\\' || support.back() == '/')) support.pop_back(); log = support + "/wipeout.log";
 #else               // where the engine looks for it (app_root in runtime/main.c)
         const char *x = SDL_getenv("XDG_DATA_HOME"), *h = SDL_getenv("HOME"); support = (x && *x == '/' ? std::string(x) : std::string(h ? h : ".") + "/.local/share") + "/Wipeout"; SDL_CreateDirectory(support.c_str()); log = support + "/game.log";
 #endif
+        }
         saves = support + "/save"; settings.load(saves); gamedata::clean(support); look();
     }
     ~Launcher() { SDL_SetAtomicInt(&stop, 1); if (thread) SDL_WaitThread(thread, nullptr); }
@@ -97,8 +100,9 @@ struct Launcher {
     /// True when an import has just ended.
     bool added() { if (files != Adding || !SDL_GetAtomicInt(&finished)) return false; SDL_WaitThread(thread, nullptr); thread = nullptr; files = Missing; if (failure.empty()) settings.title = found; look(); error = failure; return true; }        // it may be another game than the one shown
 
-    bool play() {
-        look(); if (game || !ready()) return false; error.clear(); save(); auto env = SDL_GetEnvironment(); bool later = settings.title != gamedata::First; std::string key = std::string("-") + gamedata::keys[settings.title];
+    /// The engine and its arguments for the game shown; sets the environment it reads.
+    std::vector<std::string> command() {
+        auto env = SDL_GetEnvironment(); bool later = settings.title != gamedata::First; std::string key = std::string("-") + gamedata::keys[settings.title];
         if (settings.smooth) SDL_UnsetEnvironmentVariable(env, "WIPEOUT_30"); else SDL_SetEnvironmentVariable(env, "WIPEOUT_30", "1", true);
         if (settings.enhanced) SDL_UnsetEnvironmentVariable(env, "WIPEOUT_CLASSIC"); else SDL_SetEnvironmentVariable(env, "WIPEOUT_CLASSIC", "1", true);
 #ifdef _WIN32
@@ -109,6 +113,13 @@ struct Launcher {
         if (later) { SDL_CreateDirectory(gameSaves().c_str()); for (auto &s : {std::string("--root"), gamedata::home(settings.title, support) + "/game", std::string("--save"), gameSaves()}) a.push_back(s); }
         for (auto &s : settings.arguments()) a.push_back(s);
         if (const char *x = SDL_getenv("WIPEOUT_ARGS")) { std::string s; for (const char *c = x;; c++) if (!*c || *c == '|') { a.push_back(s); s.clear(); if (!*c) break; } else s += *c; }    // (tests)
+        return a;
+    }
+    bool play() {
+        look(); if (game || !ready()) return false; error.clear(); save(); return start();
+    }
+    bool start() {
+        auto a = command(); bool later = settings.title != gamedata::First;
         std::vector<const char *> v; for (auto &s : a) v.push_back(s.c_str()); v.push_back(nullptr);
         SDL_PropertiesID p = SDL_CreateProperties(); SDL_SetPointerProperty(p, SDL_PROP_PROCESS_CREATE_ARGS_POINTER, v.data()); SDL_IOStream *out = nullptr; bool logs = later;
 #ifndef _WIN32

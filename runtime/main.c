@@ -101,7 +101,11 @@ void guest_exit(int code){ (void)code; LONGJMP(exitjb); }
 static void run(const struct module*m){
     mod=m; free(ftab); ftab=calloc(m->end-m->base,sizeof*ftab); for(int i=0;i<m->n;i++)ftab[m->f[i].addr-m->base]=m->f[i].fn;
     memset(M,0,RAM_SIZE); memset(&c,0,sizeof c); irqd=0; budget=0;
-    FILE*f=fopen(m->image,"rb"); if(!f){perror(m->image);exit(1);} u32 h[2]; while(fread(h,4,2,f)==2) if(fread(M+h[0],1,h[1],f)!=h[1]){WARN("short image\n");exit(1);} fclose(f);
+    const char*at=m->image;
+#ifdef _WIN32
+    char own[1100]; snprintf(own,sizeof own,"%s/%s",win_home,at); at=own;
+#endif
+    FILE*f=fopen(at,"rb"); if(!f){perror(at);exit(1);} u32 h[2]; while(fread(h,4,2,f)==2) if(fread(M+h[0],1,h[1],f)!=h[1]){WARN("short image\n");exit(1);} fclose(f);
     hw_init(); dos_init(); if(m==&mod_game)ws_init(); fninit();
     c.r[ESP]=m->esp; c.iff=1; c.zf=1; c.pr=0;
     setseg(CS,8);setseg(DS,0x10);setseg(SS,0x10);setseg(ES,0x24);
@@ -118,18 +122,18 @@ int drive_setup(void){
     w32(0x480b64,drive_pilot); w32(0x480b74,~0u); return 1;
 }
 // Inside Wipeout.app gen/ is in Contents/Resources; the launcher puts the game files beside the saves, which go to ~/Library/Application Support/Wipeout.
-// Inside the Linux AppImage they are in usr/share/wipeout and saves go to ~/.local/share/Wipeout.
+// Inside the Linux AppImage they are in usr/share/wipeout and saves go to ~/.local/share/Wipeout. RECOMPLAUNCHER_DATA names another folder for all of it.
 static void app_root(void){
 #ifdef _WIN32
     win_setup();
 #else
-    char exe[2048]; const char*home=getenv("HOME"); static char root[1100];
+    char exe[2048]; const char*home=getenv("HOME"),*own=getenv("RECOMPLAUNCHER_DATA"); static char root[1100]; if(own&&!*own)own=0;
 #ifdef __APPLE__
-    u32 n=sizeof exe; if(_NSGetExecutablePath(exe,&n))return; char*x=strstr(exe,".app/Contents/MacOS/"); if(!x||!home)return; strcpy(x,".app/Contents/Resources");
-    snprintf(root,sizeof root,"%s/Library/Application Support/Wipeout",home); mkdir(root,0755);
+    u32 n=sizeof exe; if(_NSGetExecutablePath(exe,&n))return; char*x=strstr(exe,".app/Contents/MacOS/"); if(!x||(!home&&!own))return; strcpy(x,".app/Contents/Resources");
+    if(own)snprintf(root,sizeof root,"%s",own); else snprintf(root,sizeof root,"%s/Library/Application Support/Wipeout",home); mkdir(root,0755);
 #else
     ssize_t n=readlink("/proc/self/exe",exe,sizeof exe-32); if(n<=0)return; exe[n]=0; char*x=strstr(exe,"/usr/bin/wipeout"); if(!x)return; strcpy(x,"/usr/share/wipeout"); if(access(exe,R_OK))return;
-    const char*data=getenv("XDG_DATA_HOME"); if(data&&*data=='/')snprintf(root,sizeof root,"%s/Wipeout",data); else if(home)snprintf(root,sizeof root,"%s/.local/share/Wipeout",home); else return;
+    const char*data=getenv("XDG_DATA_HOME"); if(own)snprintf(root,sizeof root,"%s",own); else if(data&&*data=='/')snprintf(root,sizeof root,"%s/Wipeout",data); else if(home)snprintf(root,sizeof root,"%s/.local/share/Wipeout",home); else return;
     for(char*q=root+1;;q++) if(*q=='/'||!*q){ char k=*q; *q=0; mkdir(root,0755); *q=k; if(!k)break; }
 #endif
     static const char*const d[]={"extracted","CD","gen"}; for(int i=0;i<3;i++){ char from[2200],to[1200]; snprintf(from,sizeof from,"%s/%s",exe,d[i]); snprintf(to,sizeof to,"%s/%s",root,d[i]); if(access(from,R_OK))continue; unlink(to); if(symlink(from,to)){perror(to);return;} }

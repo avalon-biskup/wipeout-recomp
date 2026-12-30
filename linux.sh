@@ -7,7 +7,7 @@ need_out _LINUX; generate
 docker build --platform linux/amd64 -q -t wipeout-linux - < linux/Dockerfile >/dev/null
 L=$WORK/linux; mkdir -p $L; N=Wipeout icon=AppIcon; [[ $1 == editor ]] && N=Wipeout_Track_Editor icon=EditorIcon
 sips -s format png -z 256 256 app/$icon.icns --out $L/wipeout.png >/dev/null
-if [[ $1 == editor ]]; then ln -sfn $DISC $L/CD; send=(editor-pc tracks -C $WORK gen extracted -C $L CD); else known_programs launcher-pc/gamedata.cpp; generate_xl; launcher_files $L/launcher; send=(launcher-pc xl editor-pc/imgui/imstb_truetype.h tests/launcher-pc.cpp -C $XL gen-$^XL_GAMES -C $WORK gen -C $L launcher); fi
+if [[ $1 == editor ]]; then ln -sfn $DISC $L/CD; send=(editor-pc tracks -C $WORK gen extracted -C $L CD); else known_programs launcher-pc/gamedata.cpp; generate_xl; launcher_files $L/launcher; send=(recomplauncher.json launcher-pc xl editor-pc/imgui/imstb_truetype.h tests/launcher-pc.cpp -C $XL gen-$^XL_GAMES -C $WORK gen -C $L launcher); fi
 A="$OUT/$N-x86_64.AppImage"; [[ $1 == test ]] && A=$L/test.tar     # for tests/launcher-pc.sh
 COPYFILE_DISABLE=1 tar --no-xattrs --exclude .DS_Store -Lcf - CMakeLists.txt runtime linux $send -C $L wipeout.png |
   docker run --rm -i --platform linux/amd64 wipeout-linux bash -c "$(<linux/package.sh)" - $1 > $L/new

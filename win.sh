@@ -29,7 +29,7 @@ else
 known_programs launcher-pc/gamedata.cpp; generate_xl
 for g in $XL_GAMES; do cmake -S xl -B $XL/win-$g -G Ninja -DGAME=$g -DGEN_DIR=$XL/gen-$g -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc >/dev/null; cmake --build $XL/win-$g | tail -1; cp $XL/win-$g/wipeout-$g.exe $D/engine-$g.exe; done
 E=$WORK/win-launcher; cmake -S launcher-pc -B $E -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
-cmake --build $E -j; cp $E/launcher.exe $D/Wipeout.exe; cp $B/Wipeout.exe $D/engine.exe; launcher_files $D/launcher
+cmake --build $E -j; cp $E/launcher.exe $D/Wipeout.exe; cp $B/Wipeout.exe $D/engine.exe; launcher_files $D/launcher; cp recomplauncher.json $D/
 cat > $D/README.txt <<R
 Wipeout (DOS, 1995), Wipeout 2097 and Wipeout XL (Windows, 1997), recompiled for 64-bit Windows 10 or 11.
 

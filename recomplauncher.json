@@ -1,0 +1,146 @@
+{
+  "$schema": "https://recomplauncher.com/schema/recomplauncher.json",
+  "format": 1,
+  "name": "Wipeout, Wipeout 2097 and Wipeout XL",
+  "repo": "avalon-biskup/wipeout-recomp",
+  "inputs": [
+    {
+      "id": "wipeout",
+      "label": "Your CD image of Wipeout for PC (1995): the .cue file, with its .bin beside it",
+      "help": "The game checks for its CD and its music, so an .iso or the game's files alone are not enough. The ATI 3D Rage edition is another program and does not work.",
+      "role": "game",
+      "formats": [{"type": "file", "extensions": ["cue", "bin", "img"]}, {"type": "folder"}],
+      "check": {"iso9660": "WIPEGAME.EXE"}
+    },
+    {
+      "id": "wipeout2097",
+      "label": "Your CD image of Wipeout 2097 or Wipeout XL for PC: the .cue file, with its .bin beside it",
+      "help": "An .iso or the folder where the game is installed works too, but without music.",
+      "role": "game",
+      "formats": [{"type": "file", "extensions": ["cue", "bin", "img", "iso"]}, {"type": "folder"}],
+      "check": {"iso9660": "D3D.EXE"}
+    }
+  ],
+  "games": [
+    {"id": "wipeout", "name": "Wipeout", "console": "pc", "args": ["--play=wipeout"], "opens": "game", "inputs": ["wipeout"], "saves": ["{data}/save"]},
+    {
+      "id": "wipeout2097",
+      "name": "Wipeout 2097 / Wipeout XL",
+      "console": "pc",
+      "args": ["--play=wipeout2097"],
+      "opens": "game",
+      "inputs": ["wipeout2097"],
+      "saves": ["{data}/2097/save", "{data}/xl/save"]
+    }
+  ],
+  "start": {"program": ["Wipeout.exe", "Wipeout-x86_64.AppImage", "Wipeout.app"]},
+  "prepare": {
+    "program": ["Wipeout.exe", "Wipeout-x86_64.AppImage", "Wipeout.app"],
+    "args": ["--prepare", "--wipeout={input:wipeout}", "--wipeout2097={input:wipeout2097}"],
+    "label": "Copying the game from your CD image",
+    "done": ["{data}/setup.txt"],
+    "keeps_copy": true
+  },
+  "folders": {
+    "game": [{"path": "{data}/extracted", "if": "{data}/extracted/WIPEGAME.EXE"}, {"path": "{data}/2097/game", "if": "{data}/2097/game/D3D.EXE"}, {"path": "{data}/xl/game"}],
+    "logs": [{"path": "{data}/logs"}]
+  },
+  "config": [{"id": "main", "format": "ini", "file": [{"path": "{data}/save/launcher.ini"}]}],
+  "settings": [
+    {
+      "id": "mode",
+      "label": "Mode",
+      "help": "Big Picture mode always starts the game full screen.",
+      "group": "Display",
+      "choices": [{"label": "Full Screen", "set": {"fullscreen": "1"}}, {"label": "Window", "set": {"fullscreen": "0"}}],
+      "defaults": {"fullscreen": "0"}
+    },
+    {
+      "id": "picture",
+      "label": "Picture",
+      "help": "The shape of the picture, and the size of the window. Wider shapes show more of the track.",
+      "group": "Display",
+      "choices": [
+        {"label": "4:3, 640 × 480", "set": {"shape": "4:3", "window": "640x480"}},
+        {"label": "4:3, 960 × 720", "set": {"shape": "4:3", "window": "960x720"}},
+        {"label": "4:3, 1280 × 960", "set": {"shape": "4:3", "window": "1280x960"}},
+        {"label": "4:3, 1600 × 1200", "set": {"shape": "4:3", "window": "1600x1200"}},
+        {"label": "4:3, 1920 × 1440", "set": {"shape": "4:3", "window": "1920x1440"}},
+        {"label": "16:10, 1152 × 720", "set": {"shape": "16:10", "window": "1152x720"}},
+        {"label": "16:10, 1440 × 900", "set": {"shape": "16:10", "window": "1440x900"}},
+        {"label": "16:10, 1680 × 1050", "set": {"shape": "16:10", "window": "1680x1050"}},
+        {"label": "16:10, 1920 × 1200", "set": {"shape": "16:10", "window": "1920x1200"}},
+        {"label": "16:9, 1280 × 720", "set": {"shape": "16:9", "window": "1280x720"}},
+        {"label": "16:9, 1600 × 900", "set": {"shape": "16:9", "window": "1600x900"}},
+        {"label": "16:9, 1920 × 1080", "set": {"shape": "16:9", "window": "1920x1080"}},
+        {"label": "16:9, 2560 × 1440", "set": {"shape": "16:9", "window": "2560x1440"}}
+      ],
+      "defaults": {"shape": "4:3", "window": "960x720"}
+    },
+    {
+      "id": "intro",
+      "label": "Intro Film",
+      "help": "Plays the original film before the game.",
+      "group": "Display",
+      "choices": [{"label": "On", "set": {"intro": "1"}}, {"label": "Off", "set": {"intro": "0"}}],
+      "defaults": {"intro": "1"}
+    },
+    {
+      "id": "enhanced",
+      "label": "Enhanced 3D",
+      "help": "Draws the track about three times further, without gaps or warped textures.",
+      "group": "Wipeout",
+      "choices": [{"label": "On", "set": {"enhanced": "1"}}, {"label": "Off", "set": {"enhanced": "0"}}],
+      "defaults": {"enhanced": "1"}
+    },
+    {
+      "id": "smooth",
+      "label": "Frame Rate",
+      "help": "Races only. The original runs at 30.",
+      "group": "Wipeout",
+      "choices": [{"label": "60 fps", "set": {"smooth": "1"}}, {"label": "30 fps", "set": {"smooth": "0"}}],
+      "defaults": {"smooth": "1"}
+    },
+    {
+      "id": "double",
+      "label": "Double Resolution",
+      "help": "Draws races at twice the resolution, with MetalFX on a Mac. Needs Enhanced 3D.",
+      "group": "Wipeout",
+      "choices": [{"label": "On", "set": {"double": "1"}}, {"label": "Off", "set": {"double": "0"}}],
+      "defaults": {"double": "1"},
+      "when": {"enhanced": "1"}
+    },
+    {
+      "id": "sharp",
+      "label": "High Resolution",
+      "help": "Draws the 3D at four times the original resolution.",
+      "group": "Wipeout 2097 / Wipeout XL",
+      "choices": [{"label": "On", "set": {"sharp": "1"}}, {"label": "Off", "set": {"sharp": "0"}}],
+      "defaults": {"sharp": "1"}
+    },
+    {
+      "id": "softtextures",
+      "label": "Smooth Textures",
+      "help": "Off shows the textures' pixels.",
+      "group": "Wipeout 2097 / Wipeout XL",
+      "choices": [{"label": "On", "set": {"softtextures": "1"}}, {"label": "Off", "set": {"softtextures": "0"}}],
+      "defaults": {"softtextures": "1"}
+    },
+    {
+      "id": "light",
+      "label": "Brightness",
+      "help": "How bright the 3D is.",
+      "group": "Wipeout 2097 / Wipeout XL",
+      "choices": [{"label": "Original", "set": {"light": "100"}}, {"label": "Brighter", "set": {"light": "140"}}, {"label": "Brightest", "set": {"light": "190"}}],
+      "defaults": {"light": "100"}
+    }
+  ],
+  "actions": [{"id": "logs", "label": "Open Logs Folder", "open": "logs"}],
+  "exit_codes": {"20": "Its copy of the game is missing or incomplete. Set the game up again with your CD image."},
+  "system": {
+    "windows": {"version": "10", "graphics": {"opengl": "3.2"}},
+    "linux": {"glibc": "2.35", "graphics": {"opengl": "3.2"}},
+    "macos": {"version": "27.3"},
+    "notes": "OpenGL 3.2 is for Wipeout 2097 and Wipeout XL. Each game's copy takes about 550 MB."
+  }
+}

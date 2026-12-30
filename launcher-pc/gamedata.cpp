@@ -36,18 +36,18 @@ vector<string> names(const string &folder) { // sorted, so that the same choice 
     for (string &n : v) while (!n.empty() && (n.back() == '/' || n.back() == '\\')) n.pop_back();
     std::sort(v.begin(), v.end()); return v;
 }
-void makeFolder(const string &p) { if (!SDL_CreateDirectory(p.c_str())) throw ImportError("The folder " + q(p) + " can’t be made: " + SDL_GetError() + "."); }
+void makeFolder(const string &p) { if (!SDL_CreateDirectory(p.c_str())) throw DiskError("The folder " + q(p) + " can’t be made: " + SDL_GetError() + "."); }
 /// A link goes, what it leads to stays.
 void removeAll(const string &p) { if (SDL_RemovePath(p.c_str())) return; for (auto &n : names(p)) removeAll(p + "/" + n); SDL_RemovePath(p.c_str()); }
 
 struct File {
     SDL_IOStream *io; string path;
-    File(const string &p, const char *mode) : io(SDL_IOFromFile(p.c_str(), mode)), path(p) { if (!io) throw ImportError(*mode == 'w' ? notWritten() : q(gamedata::leaf(p)) + " can’t be read."); }
+    File(const string &p, const char *mode) : io(SDL_IOFromFile(p.c_str(), mode)), path(p) { if (!io && *mode == 'w') throw DiskError(notWritten()); if (!io) throw ImportError(q(gamedata::leaf(p)) + " can’t be read."); }
     ~File() { if (io) SDL_CloseIO(io); }
     File(const File &) = delete; File &operator=(const File &) = delete;
     string notWritten() const { return q(gamedata::leaf(path)) + " can’t be written: " + SDL_GetError() + ". Is the disk full? The copy needs about 600 MB."; }
-    void write(const void *d, size_t n) { if (SDL_WriteIO(io, d, n) != n) throw ImportError(notWritten()); }
-    void finish() { auto was = io; io = nullptr; if (!SDL_CloseIO(was)) throw ImportError(notWritten()); }
+    void write(const void *d, size_t n) { if (SDL_WriteIO(io, d, n) != n) throw DiskError(notWritten()); }
+    void finish() { auto was = io; io = nullptr; if (!SDL_CloseIO(was)) throw DiskError(notWritten()); }
 };
 string slurp(const string &p, size_t most) { File f(p, "rb"); if (SDL_GetIOSize(f.io) > (Sint64)most) throw ImportError(q(gamedata::leaf(p)) + " can’t be read."); string s(most, 0); s.resize(SDL_ReadIO(f.io, s.data(), most)); return s; }
 
@@ -171,10 +171,10 @@ void unzip(const string &archive, const string &folder, const std::function<void
         take.push_back({i, p}); all += (double)s.m_uncomp_size;
     }
     for (auto &[i, p] : take) {
-        makeFolder(parent(folder + "/" + p)); File out(folder + "/" + p, "wb"); struct Sink { File *f; const std::function<void(double)> *did; double *done, all; string error; bool stopped; } sink{&out, &did, &done, all, "", false};
+        makeFolder(parent(folder + "/" + p)); File out(folder + "/" + p, "wb"); struct Sink { File *f; const std::function<void(double)> *did; double *done, all; string error; bool stopped, disk; } sink{&out, &did, &done, all, "", false, false};
         bool ok = mz_zip_reader_extract_to_callback(&z, i, [](void *u, mz_uint64, const void *b, size_t n) -> size_t { auto s = (Sink *)u;     // (no C++ error may pass through C)
-            try { s->f->write(b, n); *s->done += (double)n; (*s->did)(*s->done / std::max(1., s->all)); return n; } catch (Stopped &) { s->stopped = true; } catch (std::exception &x) { s->error = x.what(); } return 0; }, &sink, 0);
-        if (sink.stopped) throw Stopped(); if (!sink.error.empty()) throw ImportError(sink.error); if (!ok) throw ImportError(q(name) + " can’t be unpacked: " + q(gamedata::leaf(p)) + " in it is damaged.");
+            try { s->f->write(b, n); *s->done += (double)n; (*s->did)(*s->done / std::max(1., s->all)); return n; } catch (Stopped &) { s->stopped = true; } catch (DiskError &x) { s->error = x.what(); s->disk = true; } catch (std::exception &x) { s->error = x.what(); } return 0; }, &sink, 0);
+        if (sink.stopped) throw Stopped(); if (sink.disk) throw DiskError(sink.error); if (!sink.error.empty()) throw ImportError(sink.error); if (!ok) throw ImportError(q(name) + " can’t be unpacked: " + q(gamedata::leaf(p)) + " in it is damaged.");
         out.finish();
     }
 }
@@ -247,7 +247,7 @@ static void copyTree(const string &from, const string &to, const std::function<v
         File in(f, "rb"), out(t, "wb"); while (size_t k = SDL_ReadIO(in.io, b.data(), b.size())) { out.write(b.data(), k); did(k); } out.finish(); }
 }
 
-Title add(const string &chosen, const string &support, const Progress &progress) {
+Title add(const string &chosen, const string &support, const Progress &progress, Title only) {
     string name = leaf(chosen), e = extension(chosen), work = support + "/import-" + std::to_string(SDL_GetTicksNS()), place = chosen; double from = 0;
     auto tell = [&](double x) { if (!progress(x)) throw Stopped(); };
     makeFolder(work); struct Clean { const string &p; ~Clean() { removeAll(p); } } cleaner{work};
@@ -256,6 +256,7 @@ Title add(const string &chosen, const string &support, const Progress &progress)
         if (e == "zip") { place = work + "/archive"; makeFolder(place); from = .6; unzip(chosen, place, [&](double x) { tell(x * .6); }); }
     }
     Found f = findDisc(place, name, [&] { tell(from); });
+    if (only != Titles && (only == First) != (f.title == First)) throw ImportError(q(name) + " is " + titles[f.title] + ". This needs " + (only == First ? titles[First] : both) + ".");
     bool first = f.title == First; string at = home(f.title, support), into = work + (first ? "/extracted" : "/game"); double all = f.disc ? f.disc->bytes() : 1.5e8, done = 0; for (auto &x : f.files) all += x.size;
     auto did = [&](size_t n) { done += (double)n; tell(from + (1 - from) * std::min(1., done / all)); };
     for (auto &x : f.files) { string to = into + "/" + x.path, d = f.disc->read(x.sector, x.size); makeFolder(parent(to)); File out(to, "wb"); out.write(d.data(), d.size()); out.finish(); did(d.size()); }
@@ -263,7 +264,7 @@ Title add(const string &chosen, const string &support, const Progress &progress)
     if (!first && isDirectory(at + "/game/music") && !isDirectory(into + "/music")) copyTree(at + "/game/music", into + "/music", did);     // a copy without the music leaves the music that is there already
     f.disc.reset(); makeFolder(at);
     for (string n : first ? vector<string>{"extracted", "CD"} : vector<string>{"game"}) { // links to the disc inside an older AppImage, or an earlier copy
-        removeAll(at + "/" + n); if (!SDL_RenamePath((work + "/" + n).c_str(), (at + "/" + n).c_str())) throw ImportError("The copy can’t be put in place: " + string(SDL_GetError()) + ".");
+        removeAll(at + "/" + n); if (!SDL_RenamePath((work + "/" + n).c_str(), (at + "/" + n).c_str())) throw DiskError("The copy can’t be put in place: " + string(SDL_GetError()) + ".");
     }
     return f.title;
 }

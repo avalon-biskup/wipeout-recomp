@@ -1,6 +1,7 @@
 // The Windows and Linux launcher: the look, choices and texts of the Mac's (launcher/), drawn by itself in an SDL window.
 #include "draw.h"
 #include "game.h"
+#include "headless.h"
 #include <SDL3/SDL_main.h>
 #include <cstdio>
 #include <cstring>
@@ -233,7 +234,8 @@ static void findResources() { resources = ownFolder() + "launcher/"; if (!gameda
 #include "../tests/launcher-pc.cpp"
 #else
 int main(int ac, char **av) {
-    findResources(); if (!openWindow()) return 1; Launcher launcher(ownFolder()); L = &launcher; if (ac > 1) L->use(av[1]);     // dropped on the program itself
+    if (int code = 0; headless::run(ac, av, ownFolder(), code)) return code;
+    findResources(); if (!openWindow()) return 1; Launcher launcher(ownFolder()); L = &launcher; if (ac > 1 && strncmp(av[1], "--", 2)) L->use(av[1]);     // dropped on the program itself
     focus = first(); show(); SDL_ShowWindow(win); SDL_Event e;
     for (;;) { if (SDL_WaitEventTimeout(&e, L->game || L->files == Launcher::Adding ? 100 : 1000)) do if (!handle(e)) return 0; while (SDL_PollEvent(&e)); tick(); if (dirty && !L->game) show(); }
 }

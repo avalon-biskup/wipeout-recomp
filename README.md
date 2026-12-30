@@ -36,6 +36,13 @@ Unchanged steps are skipped. `tools/common.sh` holds what the scripts share, `CM
 - Windows keeps `save/`, `CD/`, `extracted/` and `wipeout.log` in the program's own folder; the game is `engine.exe` there. Linux keeps them in `~/.local/share/Wipeout`, with `game.log`. Settings are in `save/launcher.ini`.
 - `tests/launcher-pc.sh linux|windows OUT` does the Mac test's checks (Windows through CrossOver).
 
+## RecompLauncher
+`recomplauncher.json` lets RecompLauncher set the games up, show their settings and start them; it is in every package that `app.sh`, `win.sh` and `linux.sh` make. Guide: `docs/DEVELOPERS.md` of elripalda/RecompLauncher. There is no self-update to turn off.
+- The launcher does its work without a window (`launcher/Headless.swift`, `launcher-pc/headless.h`): `--prepare --wipeout=COPY --wipeout2097=COPY` copies the games and prints `progress` and `wrong-input` lines, `--play=wipeout` or `--play=wipeout2097` starts one. On Mac and Linux the engine then takes its place.
+- `RECOMPLAUNCHER_DATA`, or `--data=DIR`, puts everything in one folder: copies, saves, settings (`save/launcher.ini`, on a Mac too) and `logs/game.log`. `setup.txt` there says which copy each game came from.
+- A setting that is added or renamed in the launchers belongs in `recomplauncher.json` too. Keep the ids of its two games: players' saves follow them.
+- `./release.sh 1.2.0` puts the finished builds under the names a GitHub release needs, in `release/` of the work folder. It publishes nothing.
+
 Without the launcher (`play.sh`, or the engine started by itself), a launch screen asks for the ratio: 4:3 (original), 16:9 or 16:10 (arrows + Enter, 1-3, mouse or gamepad).
 The same screen switches MetalFX upscaling on or off (up/down, M, click, or gamepad Y); both choices are remembered.
 `./play.sh --ratio 16:9 --metalfx on` skips it. The original intro then plays (Enter, Space, Esc, or gamepad A/Start skips it);

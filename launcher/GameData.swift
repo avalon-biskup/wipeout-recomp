@@ -189,7 +189,8 @@ enum GameData {
     }
 
     /// Nothing that works is replaced before the new copy is complete. Says which game it was.
-    static func add(_ chosen: URL, to support: URL) throws -> Title {
+    /// `only`: refuses the other entry's games (Wipeout, or 2097 and XL).
+    static func add(_ chosen: URL, to support: URL, only: Title? = nil) throws -> Title {
         let fm = FileManager.default, work = support.appendingPathComponent("import-" + UUID().uuidString)
         try fm.createDirectory(at: work, withIntermediateDirectories: true)
         defer { try? fm.removeItem(at: work) }
@@ -200,6 +201,7 @@ enum GameData {
             try unpack(chosen, to: place)
         }
         let found = try find(in: place, named: chosen.lastPathComponent), home = found.title.home(in: support), first = found.title == .wipeout
+        if let only, (only == .wipeout) != first { throw ImportError("“\(chosen.lastPathComponent)” is \(found.title.name). This needs \(only.entry).") }
         let files = work.appendingPathComponent(first ? "extracted" : "game")
         switch found.source {
         case .disc(let disc, let entries):

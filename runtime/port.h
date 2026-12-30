@@ -14,6 +14,7 @@ typedef void *jb_t[5];
 #define SETJMP(b) __builtin_setjmp(b)
 #define LONGJMP(b) __builtin_longjmp(b,1)
 int win_reserve(void *at, u64 size, u64 commit);
+extern char win_home[];                // the program's own folder, with gen/
 void win_setup(void);                   // crash report, timer resolution, game folder, log file
 #else
 #define O_BINARY 0

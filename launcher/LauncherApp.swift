@@ -8,6 +8,9 @@ enum Look {
 
 #if !LAUNCHER_TEST
 @main
+enum Start {
+    @MainActor static func main() { if let code = Headless.run() { exit(code) }; LauncherApp.main() }
+}
 #endif
 struct LauncherApp: App {
     @NSApplicationDelegateAdaptor(Delegate.self) private var delegate

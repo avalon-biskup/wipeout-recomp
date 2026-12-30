@@ -134,9 +134,11 @@ final class Launcher: ObservableObject {
     static let canUpscale = MTLCreateSystemDefaultDevice().map { MTLFXSpatialScalerDescriptor.supportsDevice($0) } ?? false
     static func engine(_ title: Title) -> URL { Bundle.main.bundleURL.appendingPathComponent("Contents/MacOS/" + (title == .wipeout ? "engine" : "engine-" + title.rawValue)) }
     /// The first game's engine keeps its saves there (app_root in runtime/main.c).
-    static let support = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Wipeout")
+    static let support = data ?? FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0].appendingPathComponent("Wipeout")
+    /// Another launcher's place for everything (Headless.swift).
+    static let data = getenv("RECOMPLAUNCHER_DATA").map { String(cString: $0) }.flatMap { $0.isEmpty ? nil : URL(fileURLWithPath: $0, isDirectory: true) }
     static func saves(_ title: Title) -> URL { title.home(in: support).appendingPathComponent("save") }
-    static let log = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/Wipeout/game.log")
+    static let log = data?.appendingPathComponent("logs/game.log") ?? FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appendingPathComponent("Logs/Wipeout/game.log")
     /// The controllers connected now.
     @Published private(set) var controllers: [Controller] = []
     private var watch: Process?
@@ -146,7 +148,8 @@ final class Launcher: ObservableObject {
     private var lastUsed: Int?
     let defaults: UserDefaults
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults? = nil) {
+        let defaults = defaults ?? Self.data.map { IniDefaults($0.appendingPathComponent("save/launcher.ini")) } ?? .standard
         self.defaults = defaults
         settings = Settings(defaults, oldSaves: Self.saves(.wipeout))
         GameData.clean(Self.support)
@@ -238,20 +241,24 @@ final class Launcher: ObservableObject {
         NSWorkspace.shared.open(saves)
     }
 
+    /// What the engine of the game shown is started with.
+    func command() -> (arguments: [String], environment: [String: String]) {
+        let fm = FileManager.default, env = ProcessInfo.processInfo.environment, title = settings.title, home = title.home(in: Self.support)
+        // tests/launcher.sh starts the packaged app unseen
+        let place = title == .wipeout ? [] : ["--root", home.appendingPathComponent("game").path, "--save", Self.saves(title).path]
+        if title != .wipeout { try? fm.createDirectory(at: Self.saves(title), withIntermediateDirectories: true) }
+        try? fm.createDirectory(at: Self.log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        return (place + settings.arguments + (env["WIPEOUT_ARGS"]?.split(separator: " ").map(String.init) ?? []), env.merging(settings.environment) { $1 })
+    }
+
     func play() {
         checkFiles()
         guard !running, canPlay else { return }
         saveSettings()
         error = nil
-        let process = Process(), fm = FileManager.default, env = ProcessInfo.processInfo.environment
-        let title = settings.title, home = title.home(in: Self.support)
-        process.executableURL = Self.engine(title)
-        // tests/launcher.sh starts the packaged app unseen
-        let place = title == .wipeout ? [] : ["--root", home.appendingPathComponent("game").path, "--save", Self.saves(title).path]
-        if title != .wipeout { try? fm.createDirectory(at: Self.saves(title), withIntermediateDirectories: true) }
-        process.arguments = place + settings.arguments + (env["WIPEOUT_ARGS"]?.split(separator: " ").map(String.init) ?? [])
-        process.environment = env.merging(settings.environment) { $1 }
-        try? fm.createDirectory(at: Self.log.deletingLastPathComponent(), withIntermediateDirectories: true)
+        let process = Process(), fm = FileManager.default
+        process.executableURL = Self.engine(settings.title)
+        (process.arguments, process.environment) = command()
         fm.createFile(atPath: Self.log.path, contents: nil)
         if let h = try? FileHandle(forWritingTo: Self.log) { process.standardError = h; process.standardOutput = h }
         process.terminationHandler = { ended in
