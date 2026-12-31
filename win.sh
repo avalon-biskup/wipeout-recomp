@@ -9,7 +9,7 @@ cmake -S . -B $B -DGEN_DIR=$GEN -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCE
 cmake --build $B -j
 N=Wipeout; [[ $1 == editor ]] && N="Wipeout Track Editor"
 D="$WORK/package/$N for Windows"; rm -rf $D; mkdir -p $D/gen
-cp win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt; cp $GEN/{game,movie}.bin $D/gen/
+cp win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt; cp LICENSE $D/LICENSE.txt; cp $GEN/{game,movie}.bin $D/gen/
 if [[ $1 == editor ]]; then
 mkdir $D/CD; cp $B/Wipeout.exe $D/; ditto $FILES $D/extracted; rm $D/extracted/.done; cp $DISC/WipeO.bin $DISC/WipeO.cue $D/CD/
 E=$WORK/win-editor; cmake -S editor-pc -B $E -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
@@ -43,6 +43,8 @@ If you had the earlier version: unpack this one over it, or copy its "save", "ex
 Settings and the first game's saves are in the "save" folder, the others' in "2097\save" and "xl\save"; the log is wipeout.log.
 First game: thrust is Shift (or Ctrl), fire Alt, airbrakes Z and X, view Tab, pause P. 2097 and XL: their Options menu shows and
 changes the keys. Alt+Enter: full screen. Gamepads work; in the launcher you pick one and choose what its buttons do. Windows may warn that the program is not signed: More info, then Run anyway.
+
+This project's own code: GPL v3, see LICENSE.txt; source at github.com/avalon-biskup/wipeout-recomp. The games and their artwork belong to their owners.
 R
 fi
 Z="$OUT/$N for Windows.zip"; rm -f $Z; ditto -c -k --norsrc --noextattr --keepParent $D $Z

@@ -12,8 +12,9 @@ The PC versions of 1995 and 1997 on a modern Mac, Windows or Linux PC. No DOSBox
 ![Linux](https://img.shields.io/badge/Linux-Ubuntu%2022.04%2B%20·%20x86--64-e95420?style=flat-square&logo=ubuntu&logoColor=white)
 ![Widescreen](https://img.shields.io/badge/widescreen-16%3A9%20and%2016%3A10-2ea043?style=flat-square)
 ![60 fps](https://img.shields.io/badge/Wipeout-60%20fps-8957e5?style=flat-square)
+[![GPL v3](https://img.shields.io/badge/licence-GPL%20v3-bd0000?style=flat-square)](LICENSE)
 
-[Before and after](#-before-and-after) · [The games](#-the-games) · [The launcher](#%EF%B8%8F-the-launcher) · [Track editor](#%EF%B8%8F-the-track-editor) · [Get started](#-get-started) · [Controls](#-controls) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
+[**Download**](../../releases/latest) · [Before and after](#-before-and-after) · [The games](#-the-games) · [The launcher](#%EF%B8%8F-the-launcher) · [Track editor](#%EF%B8%8F-the-track-editor) · [Get started](#-get-started) · [Controls](#-controls) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
 
 </div>
 
@@ -106,12 +107,14 @@ A second program, for the first game's circuits:
 - **Test Drive** starts the game on your track. The editor lists problems before you race.
 - **Spa-Francorchamps** is included as an example, with the real circuit's line and heights.
 
+The editor is not among the downloads, because its Windows and Linux packages hold the game's files: [build it](#-build-it-yourself) from your own disc.
+
 New circuits have a single road: no forks or real jumps yet. Your originals are never changed.
 
 ## 🚀 Get started
 
-1. **Have your own copy of the game,** as an image of its PC disc. This project contains no game files.
-2. **Get Wipeout Recomp** for your system from the [releases](../../releases), or [build it](#-build-it-yourself) while there are none yet.
+1. **Have your own copy of the game,** as an image of its PC disc. The tracks, ships, music and films are not included.
+2. **[Download Wipeout Recomp](../../releases/latest)** for your system.
    - **macOS:** extract the zip and open `Wipeout.app`. If the Mac blocks it, allow it in System Settings > Privacy & Security.
    - **Windows:** extract the zip and open `Wipeout.exe`. If Windows warns you, choose *More info*, then *Run anyway*.
    - **Linux:** make the AppImage executable, then open it.
@@ -190,6 +193,14 @@ The tests, options and inner workings are in the same guide.
 | [TUM racetrack database](https://github.com/TUMFTM/racetrack-database), [f1-circuits](https://github.com/bacinger/f1-circuits) and the Walloon laser survey (SPW) | The line and heights of Spa-Francorchamps |
 
 **Made for this project:** the translators, the runtimes, widescreen and enhanced 3D, the launchers, the track editor and the packaging for the three systems.
+
+## 📄 Licence
+
+The code made for this project is under the [GNU General Public License, version 3](LICENSE): you may use, change and share it,
+as long as what you share stays under the same licence, with its source.
+
+It doesn't cover what belongs to others: the games, their translated code and their artwork, including the header pictures and the logos,
+and the libraries and circuit data above, which keep their own licences.
 
 ---
 

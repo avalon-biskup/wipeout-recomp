@@ -7,7 +7,7 @@ cmake -S . -B b -G Ninja -DGEN_DIR=/w/gen >/dev/null; built b
 [[ $1 != editor ]] || { cmake -S editor-pc -B e -G Ninja >/dev/null; built e; }
 A=/w/AppDir; S=$A/usr/share/wipeout; mkdir -p $A/usr/bin $S/gen
 cp b/wipeout $A/usr/bin/; cp gen/{game,movie}.bin $S/gen/
-cp /usr/local/share/SDL3-LICENSE.txt $S/
+cp /usr/local/share/SDL3-LICENSE.txt $S/; cp LICENSE $S/LICENSE.txt
 if [[ $1 == editor ]]; then # the engine sits elsewhere, so that it does not take the game's own save folder
   run=editor; cp -r extracted $S/; rm -f $S/extracted/.done; mkdir $S/CD; cp CD/WipeO.{bin,cue} $S/CD/; cp linux/editor.desktop $A/; mkdir -p $A/usr/lib/wipeout $A/usr/share/wipeout/examples; mv $A/usr/bin/wipeout $A/usr/lib/wipeout/engine; cp e/editor $A/usr/bin/
   cp editor-pc/ui.ttf $A/usr/share/wipeout/; cp editor-pc/ui-LICENSE.txt $A/usr/share/wipeout/; cp tracks/*.wipetrack $A/usr/share/wipeout/examples/; cp editor-pc/imgui/LICENSE.txt $A/usr/share/wipeout/ImGui-LICENSE.txt

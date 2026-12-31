@@ -13,7 +13,7 @@ cp -L /opt/homebrew/opt/sdl3/lib/libSDL3.0.dylib "$A"/Contents/Frameworks/; chmo
 install_name_tool -id @rpath/libSDL3.0.dylib "$A"/Contents/Frameworks/libSDL3.0.dylib
 for e in engine engine-$^XL_GAMES; do s=$(otool -L "$A"/Contents/MacOS/$e | awk '/libSDL3/{print $1}'); [[ -z $s ]] || install_name_tool -change $s @executable_path/../Frameworks/libSDL3.0.dylib "$A"/Contents/MacOS/$e; done
 mkdir "$A"/Contents/Resources/gen; cp $GEN/{game,movie}.bin "$A"/Contents/Resources/gen/
-cp app/AppIcon.icns app/header*.jpg "$A"/Contents/Resources/
+cp app/AppIcon.icns app/header*.jpg "$A"/Contents/Resources/; cp LICENSE "$A"/Contents/Resources/LICENSE.txt; cp /opt/homebrew/opt/sdl3/LICENSE.txt "$A"/Contents/Resources/SDL3-LICENSE.txt
 cat > "$A"/Contents/Info.plist <<P
 <?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
