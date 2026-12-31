@@ -1,138 +1,198 @@
-# Wipeout, Wipeout 2097 and Wipeout XL: static recompilation
+<div align="center">
 
-One launcher for Wipeout (DOS, 1995) and Wipeout 2097 / Wipeout XL (Windows, 1997: one game, sold under two names).
-The first game is described from here on; the others are in `xl/`, see "Wipeout 2097 and XL".
+<img src="docs/banner.jpg" alt="Wipeout: ballistic antigravity racing" width="100%">
 
-Translates `WIPEGAME.EXE` and the intro player `MOVIE.EXE` (32-bit Watcom/DOS4GW) to C and compiles it natively against a small SDL3 runtime.
-No x86 emulator is involved. You need your own disc image, `WipeO.bin` and `WipeO.cue`, in `CD/` or in the folder that `DISC=/path` names in `local.sh`.
-`app.sh`, `win.sh` and `linux.sh` also build the other games, from the discs that `DISC_2097` and `DISC_XL` name there (a Redump `.zip`, the `.bin` of track 1, or an `.iso`).
+# Wipeout Recomp
 
-    ./build.sh     # extract + recompile + build
-    ./play.sh      # run   (-v for a log)
-    ./editor.sh   # build Wipeout Track Editor.app beside it (macOS 15 or later)
-    ./app.sh       # build Wipeout.app: the launcher and the games, without the games' files
+**Wipeout, Wipeout 2097 and Wipeout XL, in widescreen, as native programs.**<br>
+The PC versions of 1995 and 1997 on a modern Mac, Windows or Linux PC. No DOSBox, no Windows 95, no CD in the drive.
 
-Finished builds go to `RECOMP` (macOS; the track editor to `RECOMP/Wipeout`), `RECOMP_LINUX` and `RECOMP_WINDOWS` in `~/Library/Caches/wipeout-recomp`.
-To choose another place, put `BUILDS=/path/to/RECOMP` in a file named `local.sh` here (not in git), or set `WIPEOUT_OUT=dir` for one build.
-The app keeps its saves in `~/Library/Application Support/Wipeout`.
+![macOS 27.3+](https://img.shields.io/badge/macOS-27.3%2B%20·%20Apple%20silicon-1f6feb?style=flat-square&logo=apple)
+![Windows](https://img.shields.io/badge/Windows-10%20and%2011%20·%2064--bit-0078d4?style=flat-square)
+![Linux](https://img.shields.io/badge/Linux-Ubuntu%2022.04%2B%20·%20x86--64-e95420?style=flat-square&logo=ubuntu&logoColor=white)
+![Widescreen](https://img.shields.io/badge/widescreen-16%3A9%20and%2016%3A10-2ea043?style=flat-square)
+![60 fps](https://img.shields.io/badge/Wipeout-60%20fps-8957e5?style=flat-square)
 
-Everything made by a build (game files from the disc, generated C, objects) goes to `~/Library/Caches/wipeout-recomp`
-(`WIPEOUT_WORK=dir` to change), not here. It can be deleted at any time; the next build makes it again.
-Unchanged steps are skipped. `tools/common.sh` holds what the scripts share, `CMakeLists.txt` the compiler options for all three systems.
+[Before and after](#-before-and-after) · [The games](#-the-games) · [The launcher](#%EF%B8%8F-the-launcher) · [Track editor](#%EF%B8%8F-the-track-editor) · [Get started](#-get-started) · [Controls](#-controls) · [How it works](#-how-it-works) · [Build it](#-build-it-yourself) · [Credits](#-built-on-the-work-of-others)
 
-## Mac launcher
-`Wipeout.app` opens a launcher (SwiftUI, `launcher/`): the game, window or full screen, picture shape and window size, intro film, enhanced or original 3D, MetalFX, 60 or 30 frames a second, and the controller to play with (any, one model, or none). It comes back after the game.
-- The first time it asks for your copy of the game: the CD image (`.cue` with its `.bin`, one file or one for each track), the eXoDOS `.zip` (`.7z` and `.rar` work too), or the folder where the game is installed. Choose it or drop it on the window; File > Choose Game Data changes it.
-- It looks for the CD image in there and copies it to `~/Library/Application Support/Wipeout` (`CD/`, and the disc's files in `extracted/`, about 550 MB). The game checks for its original CD at startup, music tracks included, so an `.iso` or the game's files alone are refused, and so is any other version of the game. 2097 and XL accept those too, without music.
-- All the PC discs that Redump lists were tried: Wipeout (Europe, Alt, Alt 2, USA), 2097 (Europe, Alt, Alt 2, Alt 3) and XL (USA, Alt). "Wip3out (Press CD)" has no game on it, and the ATI 3D Rage edition of Wipeout is another program: the launcher refuses both and says why.
-- 2097 and XL are one entry, which starts the program of the copy you added (the last one, if you added both). Each keeps its own saves.
-- "Buttons…" beside the controller chooses what each button does in a race, for the first game and for 2097 / XL separately (`Buttons.swift`). A button that already had an action changes places. Steering and the menus stay as they are.
-- It starts `Contents/MacOS/engine` with `--ratio`, `--metalfx`, `--controller`, `--buttons thrust=a,fire=x+b,...` (SDL's button names, read by `runtime/padmap.h`), `--window WxH` or `--fullscreen`, `--intro` or `--no-intro`, and `WIPEOUT_30` or `WIPEOUT_CLASSIC` in the environment. The log is `~/Library/Logs/Wipeout/game.log`.
-- `tests/launcher.sh APP OUT` checks it unseen: wrong and right copies, settings, and a race started through it.
+</div>
 
-## Windows and Linux launcher
-`launcher-pc/` (C++, SDL3) is one program for both, with the Mac launcher's look, choices and rules; "Double resolution" stands for MetalFX. A change to `launcher/GameData.swift` belongs in `gamedata.cpp` too.
-- `buttons.h` holds the button map's rules, as `launcher/Buttons.swift` does. `gamedata.cpp` finds and copies the CD image (zips with `miniz/`, MIT; `.7z` and `.rar` must be unpacked first), `game.h` settings and starting the engine, `draw.h` draws everything (Roboto, OFL), `main.cpp` the window: mouse, keyboard, gamepad, files dropped on it. A desktop without a file dialog gets a built-in one.
-- Windows keeps `save/`, `CD/`, `extracted/` and `wipeout.log` in the program's own folder; the game is `engine.exe` there. Linux keeps them in `~/.local/share/Wipeout`, with `game.log`. Settings are in `save/launcher.ini`.
-- `tests/launcher-pc.sh linux|windows OUT` does the Mac test's checks (Windows through CrossOver).
+<br>
 
-## RecompLauncher
-`recomplauncher.json` lets RecompLauncher set the games up, show their settings and start them; it is in every package that `app.sh`, `win.sh` and `linux.sh` make. Guide: `docs/DEVELOPERS.md` of elripalda/RecompLauncher. There is no self-update to turn off.
-- The launcher does its work without a window (`launcher/Headless.swift`, `launcher-pc/headless.h`): `--prepare --wipeout=COPY --wipeout2097=COPY` copies the games and prints `progress` and `wrong-input` lines, `--play=wipeout` or `--play=wipeout2097` starts one. On Mac and Linux the engine then takes its place.
-- `RECOMPLAUNCHER_DATA`, or `--data=DIR`, puts everything in one folder: copies, saves, settings (`save/launcher.ini`, on a Mac too) and `logs/game.log`. `setup.txt` there says which copy each game came from.
-- A setting that is added or renamed in the launchers belongs in `recomplauncher.json` too. Keep the ids of its two games: players' saves follow them.
-- `./release.sh 1.2.0` puts the finished builds under the names a GitHub release needs, in `release/` of the work folder. It publishes nothing.
+<p align="center">
+  <img src="docs/race.jpg" alt="Wipeout: climbing to the bridge on Terramax, in 16:9" width="90%">
+</p>
 
-Without the launcher (`play.sh`, or the engine started by itself), a launch screen asks for the ratio: 4:3 (original), 16:9 or 16:10 (arrows + Enter, 1-3, mouse or gamepad).
-The same screen switches MetalFX upscaling on or off (up/down, M, click, or gamepad Y); both choices are remembered.
-`./play.sh --ratio 16:9 --metalfx on` skips it. The original intro then plays (Enter, Space, Esc, or gamepad A/Start skips it);
-`--no-intro` goes straight to the game.
+## ✨ At a glance
 
-## Controls (game defaults; rebind keys in Options, controller buttons in the launcher)
-| Action | Keyboard | Gamepad |
+| | |
+|---|---|
+| 🖥️ **Real widescreen** | 16:9 and 16:10 show more of the track, with nothing stretched. The original 4:3 is one click away |
+| ⚡ **Native programs** | The games' own code, translated to C and compiled for your computer |
+| 🏁 **Smoother and sharper** | The first game races at 60 frames a second, sees about three times further and is drawn at twice the resolution |
+| 🔭 **2097 and XL in high resolution** | Their 3D is drawn at four times the original resolution, with smooth textures and a brightness setting |
+| 🎵 **Music without the CD** | The soundtrack plays from your own disc image |
+| 🎮 **Controllers** | Xbox, PlayStation, Switch and similar, with buttons you can change, and rumble in the first game |
+| 🛠️ **A track editor** | Reshape the original circuits or build your own, then race on them |
+| 🍎🪟🐧 **macOS, Windows and Linux** | Nothing else to install |
+
+## 🎨 Before and after
+
+The same moment in both: the original 4:3 view on the left, 16:9 on the right.
+
+**Wipeout:** more of the stands on both sides, a sharper picture, and the track visible much further ahead
+
+<p align="center">
+  <img src="docs/wipeout-before.jpg" alt="Wipeout, before: 4:3 at the original resolution" width="42%">
+  <img src="docs/wipeout-after.jpg" alt="Wipeout, after: 16:9 with enhanced 3D" width="56%">
+</p>
+
+**Wipeout 2097:** more of the hall on both sides
+
+<p align="center">
+  <img src="docs/2097-before.jpg" alt="Wipeout 2097, before: 4:3 at the original resolution" width="42%">
+  <img src="docs/2097-after.jpg" alt="Wipeout 2097, after: 16:9 in high resolution" width="56%">
+</p>
+
+<p align="center"><sub>Title and loading pictures of the first game stay in 4:3, between side bars.</sub></p>
+
+## 🏁 The games
+
+<p align="center">
+  <img src="docs/ice.jpg" alt="Wipeout: the ice of Silverstream" width="49%">
+  <img src="docs/dusk.jpg" alt="Wipeout: dusk on Karbonis V" width="49%">
+</p>
+
+| | Wipeout | Wipeout 2097 / Wipeout XL |
 |---|---|---|
-| Steer / pitch | arrows | d-pad / left stick |
-| Thrust | Shift (or Ctrl) | A / cross |
-| Fire | Alt | X / B |
-| Airbrakes | Z, X | shoulders / triggers |
-| View | Tab | Y |
-| Pause | P | Start |
-| Select / back | Enter / Esc | A or Start / Back |
-| View size | F1-F3 | |
-| Fullscreen | Cmd+Enter | |
+| **Original** | DOS, 1995 | Windows, 1997. One game, sold under two names |
+| **Frame rate** | 60 in races, or the original 30 | The original 30: the game's speed depends on it |
+| **Picture** | Twice the resolution, upscaled with MetalFX on a Mac | Four times the resolution |
+| **Your copy** | CD image: `.cue` with its `.bin` | CD image, `.iso` or installed folder. Only the `.cue` has the music |
+
+Tried with the European and American discs of Wipeout, the European disc of 2097 and the American disc of XL, and their alternate versions.
+
+> [!NOTE]
+> The **ATI 3D Rage edition** of the first game is another program and is not supported. The launcher recognises it and says so.
+
+## 🗂️ The launcher
+
+<p align="center">
+  <img src="docs/launcher.png" alt="The Mac launcher, set to Wipeout" width="49%">
+  <img src="docs/launcher-xl.png" alt="The Mac launcher, with Wipeout XL added" width="49%">
+</p>
+
+It asks for your copy of each game once, checks it, and remembers your settings.
+
+| Setting | Choices |
+|---|---|
+| **Mode** | Window or full screen |
+| **Picture shape** | 4:3, 16:10 or 16:9 |
+| **Window size** | From 480 to 1440 lines |
+| **Controller** | Any controller, one of those connected, or none |
+| **Buttons…** | Changes what each controller button does, for each game |
+| **Intro film** | On or off |
+| **Wipeout** | Enhanced 3D, MetalFX (Mac) or double resolution, 60 or 30 frames a second |
+| **2097 and XL** | High resolution, smooth textures, brightness |
+
+## 🛠️ The track editor
+
+<p align="center"><img src="docs/editor.png" alt="The track editor, riding along Spa-Francorchamps" width="90%"></p>
+
+A second program, for the first game's circuits:
+
+- **Fly over the track or ride it** at ship height, and drag its points on the map.
+- **Set height, width and tilt**, and place boost pads, weapon pads and the start line.
+- **Test Drive** starts the game on your track. The editor lists problems before you race.
+- **Spa-Francorchamps** is included as an example, with the real circuit's line and heights.
+
+New circuits have a single road: no forks or real jumps yet. Your originals are never changed.
+
+## 🚀 Get started
+
+1. **Have your own copy of the game,** as an image of its PC disc. This project contains no game files.
+2. **Get Wipeout Recomp** for your system from the [releases](../../releases), or [build it](#-build-it-yourself) while there are none yet.
+   - **macOS:** extract the zip and open `Wipeout.app`. If the Mac blocks it, allow it in System Settings > Privacy & Security.
+   - **Windows:** extract the zip and open `Wipeout.exe`. If Windows warns you, choose *More info*, then *Run anyway*.
+   - **Linux:** make the AppImage executable, then open it.
+3. **Add the game.** Click **Choose Game Data…**, or drop your copy on the window: the `.cue` file, a `.zip` that holds it (Redump or eXoDOS),
+   or the folder it is in. It is copied once, about 550 MB for each game, and the original is never changed.
+4. **Click Play.**
+
+<details>
+<summary><b>Where are my saves?</b></summary>
+<br>
+
+| System | Folder |
+|---|---|
+| macOS | `~/Library/Application Support/Wipeout` |
+| Windows | the program's own folder |
+| Linux | `~/.local/share/Wipeout` |
+
+The first game saves in `save`, the others in `2097/save` and `xl/save`. **Show Saves** in the Mac launcher opens the right one.
+
+</details>
+
+## 🎮 Controls
+
+These are for the first game. Keys can be changed in its Options, controller buttons in the launcher.
+
+| Keyboard | Controller | Action |
+|---|---|---|
+| Arrows | Left stick or D-pad | Steer, raise or lower the nose |
+| Shift or Ctrl | A | Thrust |
+| Alt | X or B | Fire |
+| Z, X | LB, RB or LT, RT | Left and right airbrake |
+| Tab | Y | Change view |
+| P | Start | Pause |
+| Enter, Escape | A or Start, Back | Select, go back |
 
 In 2097 and XL, X fires and B drops the weapon.
-Shift is sent to the game as Ctrl because macOS reserves Ctrl+arrows.
 
-## Wipeout 2097 and XL
-`xl/` translates their Windows programs (`D3D.EXE`) and runs them on a small stand-in for Windows, DirectDraw and Direct3D, drawn with OpenGL 3.2.
-- `tools/program.py` takes the program out of a disc, `tools/analyze.py` finds its functions, `tools/recomp.py` writes the C, `tools/look.py` disassembles for reading. `games/NAME.h` and `NAME.patches` hold what differs between the games.
-- `runtime/`: `main.c` options and memory, `kernel.c` Windows and files, `ddraw.c` DirectDraw and Direct3D, `ati.c` all that only the ATI edition uses, `gl.c` drawing, `video.c` window, keys and pictures, `pad.c` controllers, `sound.c` effects and CD music, `movie.c` films (MPEG sound by `minimp3/`, CC0).
-- Each game keeps `game/` and `save/` in `2097/` or `xl/` of the launcher's data folder.
-- `--root DIR --save DIR` say where; `--ratio`, `--scale N`, `--sharp`, `--light PERCENT`, `--controller ID`, `--buttons MAP`, `--window WxH`, `--fullscreen`, `--no-intro`; `--script FILE` replays `<ms> key NAME [ms]`, `pad ...`, `shot FILE`, `quit`; `-v` logs, `-v -v` logs every call.
-- Races and menus show 30 pictures a second: the game moves by 1/30 s or more with each one, so more pictures make it run too fast (`game.c`, `FN_STEP`).
-- The films of both PC discs have no sound. The disc's first music track is played with them (`sound_film_music`), which the original did not do.
-- `ati.c`, `games/ati.*` and `GAME_ATI` are for the ATI 3D Rage edition of the first game. It runs, but no script builds it and the launcher does not take it.
+Buttons are named as on an Xbox controller. On PlayStation, A, B, X and Y are Cross, Circle, Square and Triangle.
 
-## Track editor
-`Wipeout Track Editor.app` reshapes the original circuits or builds new ones, as `.wipetrack` documents (JSON). Originals are never changed.
-- 3D view: fly (W A S D, Q E, drag to look, Shift for speed, or a gamepad) or ride the lap at ship height. Map: drag points, double-click the road to add one. Strip below: heights.
-- The panel sets height, width, tilt, boost and weapon pads, the start line, and lists problems. Test Drive starts the game on the track; Esc ends it.
-- Test drives use the CD image that Wipeout's launcher copied: choose your copy of the game there first.
-- Limits found by racing: 775 sections at most (777 ran, 790 hung while loading), and at least one section flagged as a jump, which the editor adds.
-- New circuits have one road: no forks or real jumps yet. Scenery is taken from the chosen style and bends along with the road, twice around on long circuits; bare stretches of the original (bridges, big drops) are skipped, and objects that would stand on the road are left out.
-- `tracks/Spa-Francorchamps.wipetrack`: the real circuit at about 170 game units per metre, true heights. Road line from the TUM racetrack database (LGPL) placed on the map with bacinger/f1-circuits (MIT), heights from the Walloon laser survey 2021-2022 (SPW).
+## 🔧 How it works
 
-`editor/`: `GameData.swift` the game's file formats, `TrackModel.swift` document, track generator and checks, `Renderer.swift` Metal, `View3D.swift`, `MapView.swift`, `Editor.swift` and `App.swift` the interface,
-`TestDrive.swift` starts the engine, `SelfTest.swift` runs at every build (`--selftest export DIR FILE` writes the game files of a track and prints its slot).
+This is a **static recompilation**. A tool reads each original program once and turns its x86 instructions into C, which is then
+compiled for each system. Around it, a small runtime stands in for the PC of the time:
 
-### Windows and Linux
-`./win.sh editor` makes `Wipeout Track Editor for Windows.zip`, `./linux.sh editor` makes `Wipeout_Track_Editor-x86_64.AppImage`. Both hold the engine, the game files and the disc image, so a test drive needs nothing else.
-It is a second program, in `editor-pc/` (C++, SDL3, OpenGL 3.2, Dear ImGui 1.92.9b in `editor-pc/imgui`), with the Mac editor's rules, checks and documents: `gamedata.cpp` file formats, `track.cpp` document, generator and checks,
-`render.cpp` 3D, `document.cpp` editing and undo, `main.cpp` interface, `drive.cpp` test drive, `selftest.cpp`. A change to `GameData.swift` or `TrackModel.swift` belongs in `gamedata.cpp` or `track.cpp` too:
-both editors must write the same files. To check, run `--selftest export DIR FILE` with each and compare (57 tracks were identical to the byte); `-ffp-contract=off` is part of that.
-Differences: Ctrl-drag for height (Option-drag on the Mac), saving is by hand, File > Open Example has the tracks of `tracks/`. Test drives save in `save/` beside the program on Windows and in `~/.local/share/Wipeout Track Editor/drive` on Linux.
-`--script FILE` replays input for tests (commands listed in `main.cpp`); `TRACKEDITOR_RES`, `TRACKEDITOR_ENGINE` and `TRACKEDITOR_SCALE` set the resource folder, engine and interface scale. It also builds on a Mac (`cmake -S editor-pc`), for quick tests.
+- **Wipeout** believes it runs on DOS: the runtime plays the parts of VGA, Sound Blaster Pro and the CD drive.
+- **2097 and XL** believe they run on Windows 95: their DirectDraw and Direct3D calls are drawn with OpenGL.
+- **60 frames a second:** the first game still thinks 30 times a second, and the pictures in between are computed from its own 3D.
+- **Widescreen:** the games really draw a wider picture. It is not stretched or cropped.
 
-The engine options it uses: `--track DIR` takes track files from DIR instead of the disc's, `--drive TRACK[,PILOT[,TYPE]]` skips the menus (track 1-14, pilot 0-7, type 1 championship, 2 single race, 3 time trial) and quits after the race.
+## 🧰 Build it yourself
 
-## Modern engine
-- Races run at 60 fps (the game's 30 Hz logic is untouched; every other picture is interpolated). Menus keep their original rate.
-- The track is drawn about three times further, with more scenery; polygons close to the camera are clipped instead of dropped, and textures are perspective-correct.
-- MetalFX: races are rendered at twice the original resolution, then upscaled to the window's real pixels.
-- Gamepad rumble: walls, other ships, mines, missile hits, firing, turbo, and a soft hum while the shield is up.
-- F1-F3 reduced views use the original renderer.
+You need a Mac with CMake, SDL3 and Python with `capstone`, and your disc images: name their places in a file called `local.sh`, as [docs/BUILDING.md](docs/BUILDING.md) explains.
 
-## How it works
-- `tools/le.py` loads the LE image with relocations, rebased by 1 MB so low memory stays free for VGA.
-- `tools/recomp.py` walks the code from the entry point and every relocated code pointer, and emits one C function
-  per guest function (about 1030 functions, 113k instructions). Flags are computed only where they are live.
-- `runtime/cpu.h` CPU model; `main.c` dispatch and interrupt delivery (polled at loop back-edges);
-  `hw.c` PIC/PIT/keyboard/VGA; `dos.c` INT 21h/DPMI; `sound.c` Sound Blaster Pro + DMA; `cd.c` MSCDEX + CD audio; `video.c` SDL3.
-- `MOVIE.EXE` and `WIPEGAME.EXE` are two modules in one binary, run in turn on a freshly reset machine (`run()` in `main.c`).
-- Game logic runs in the 30 Hz timer interrupt. Rendering was never throttled, so `hook_flip` paces it to that tick.
-- Drive writes (saves) go to `save/`, overlaid on the game files.
+```sh
+./app.sh      # macOS
+./win.sh      # Windows, from the Mac with mingw-w64
+./linux.sh    # Linux, in a Docker container
+./editor.sh   # the track editor for macOS (win.sh editor and linux.sh editor for the others)
+```
 
-- Widescreen (`runtime/wide.c`, patch table in `recomp.py`) widens the framebuffer and clip box, so more of the track is
-  visible; nothing is stretched except the menu backdrop. Title and loading pictures keep side bars.
-- `gfx.c` native projection and rasteriser, draw distance, in-between frames; `metal.m` MetalFX; `rumble.c` gamepad rumble. `hw.c` paces the frames.
+The tests, options and inner workings are in the same guide.
 
-## Debugging
-`./play.sh` runs from the work folder: give it full paths for scripts and pictures.
-`WIPEOUT_CLASSIC=1` original renderer, `WIPEOUT_30=1` no 60 fps, `WIPEOUT_RUMBLE_LOG=1` prints rumble events, `WIPEOUT_VPAD=2` adds two fake pads (up to 4), which `<ms> pad N down|up BUTTON` in a script presses (N from 0, SDL names: a, start...).
-`--script FILE` replays `<ms> down|up KEY`, `<ms> shot out.bmp`, `<ms> peek HEXADDR`, `<ms> trace`, `<ms> pace x` (frame timing), `<ms> mshot out.bmp` (upscaled), `<ms> quit`.
-The game ends a race after two minutes without input: tap a key in long scripted races.
-`SDL_VIDEODRIVER=dummy SDL_AUDIODRIVER=dummy` runs headless; `WIPEOUT_AUDIO_DUMP=f` writes raw s16le 44.1 kHz stereo.
+> [!IMPORTANT]
+> The translated code comes from the games themselves. It is made on your computer, is not in this repository, and must not be shared.
 
-## Linux
-`./linux.sh` makes `Wipeout-x86_64.AppImage`: one file for 64-bit Ubuntu 22.04 or newer (or a Linux with glibc 2.35 or newer), SDL3 included, game data not: its launcher asks for it.
-It builds in a `linux/amd64` Docker container (`linux/Dockerfile`), so Docker must run; on an Apple silicon Mac: `colima start NAME --vm-type vz --vz-rosetta`.
-Saves go to `~/.local/share/Wipeout`. X11, Wayland and sound libraries are the desktop's own, loaded when the game starts.
-AppImages do not start under Rosetta until bytes 8-10 of a test copy are zeroed; real PCs are fine.
-Global names in `runtime/` must not match system functions: on Linux ours would replace them for every library.
+## 🧱 Built on the work of others
 
-## Windows
-`./win.sh` cross-compiles on the Mac (Homebrew `mingw-w64`; SDL3's MinGW files in `win/sdl3`) into `Wipeout for Windows.zip`:
-`Wipeout.exe` (the launcher), `engine.exe` and the later games' `engine-NAME.exe`, and `SDL3.dll`, for 64-bit Windows 10 or 11, without the game's files.
-MetalFX is Mac-only: there the option is "2x resolution", scaled to the window by SDL.
-Windows-only code is in `runtime/win.c`; `runtime/port.h` lists what differs between the two systems.
+| Project | What it does here |
+|---|---|
+| [SDL](https://libsdl.org) | Window, sound, keyboard and controllers |
+| [Capstone](https://www.capstone-engine.org) | Reads the games' instructions during translation |
+| [Dear ImGui](https://github.com/ocornut/imgui) | The track editor on Windows and Linux |
+| [miniz](https://github.com/richgel999/miniz) | Opens zips in the Windows and Linux launcher |
+| [minimp3](https://github.com/lieff/minimp3) | Reads MPEG sound in films |
+| [Roboto](https://fonts.google.com/specimen/Roboto) | Text of the Windows and Linux programs |
+| [TUM racetrack database](https://github.com/TUMFTM/racetrack-database), [f1-circuits](https://github.com/bacinger/f1-circuits) and the Walloon laser survey (SPW) | The line and heights of Spa-Francorchamps |
+
+**Made for this project:** the translators, the runtimes, widescreen and enhanced 3D, the launchers, the track editor and the packaging for the three systems.
+
+---
+
+<div align="center">
+<sub>A fan project, not made or approved by Sony Interactive Entertainment. Wipeout and its artwork, including the pictures here, belong to their owners.</sub>
+</div>
