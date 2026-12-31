@@ -436,10 +436,8 @@ def named(t): return re.sub(r'\bf_(?=[0-9a-f]+\b)', PRE, t)
 for k,ch in enumerate(chunks): save(f'{MOD}{k:02d}.c', named('\n'.join(ch)).replace('"funcs.h"',f'"{MOD}_funcs.h"'))
 save(f'{MOD}_funcs.h', named('\n'.join(f'void f_{e:x}(void);' for e in es)+'\n'))
 save(f'{MOD}_table.c', named(f'#include "cpu.h"\n#include "{MOD}_funcs.h"\nstatic const struct fent t[]={{'+','.join(f'{{{e:#x},f_{e:x}}}' for e in es)+'};\n')
-    + f'const struct module mod_{MOD}={{t,{len(es)},{CB:#x},{CE:#x},{L.entry:#x},{L.esp:#x},"gen/{MOD}.bin"}};\n')
-# image: relocated initial memory, loaded at run time from the user's own EXE
-import struct
-save(f'{MOD}.bin', b''.join(struct.pack('<II',o['base'],len(o['mem']))+bytes(o['mem']) for o in L.objs))
+    + f'const struct module mod_{MOD}={{t,{len(es)},{CB:#x},{CE:#x},{L.entry:#x},{L.esp:#x},"{os.path.basename(sys.argv[1])}"}};\n')
+# the program's initial memory is loaded at run time from the player's own EXE: runtime/le.c
 for f in old: os.remove(os.path.join(out,f))
 print('functions',len(es),'insns',tot,'unimpl',len(unimpl))
 for a,v in sorted(unimpl.items())[:60]: print(hex(a),v)

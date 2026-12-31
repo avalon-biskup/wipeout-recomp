@@ -8,12 +8,12 @@ X=$WORK/build/wipeout; E=$WORK/editor; mkdir -p $E
 min=15.0
 swiftc -O -swift-version 5 -parse-as-library -target arm64-apple-macosx$min editor/*.swift -o $E/editor
 WIPEOUT_FILES=$FILES $E/editor --selftest
-A="$OUT/Wipeout Track Editor.app"; rm -rf "$A"; mkdir -p "$A"/Contents/{MacOS,Helpers,Frameworks,Resources/gen}
+A="$OUT/Wipeout Track Editor.app"; rm -rf "$A"; mkdir -p "$A"/Contents/{MacOS,Helpers,Frameworks,Resources}
 cp $E/editor "$A"/Contents/MacOS/editor; cp $X "$A"/Contents/Helpers/wipeout
 cp -L /opt/homebrew/opt/sdl3/lib/libSDL3.0.dylib "$A"/Contents/Frameworks/; chmod u+w "$A"/Contents/Frameworks/*
 install_name_tool -id @rpath/libSDL3.0.dylib "$A"/Contents/Frameworks/libSDL3.0.dylib
 install_name_tool -change $(otool -L $X | awk '/libSDL3/{print $1}') @executable_path/../Frameworks/libSDL3.0.dylib "$A"/Contents/Helpers/wipeout
-ditto $FILES "$A"/Contents/Resources/extracted; rm "$A"/Contents/Resources/extracted/.done; cp $GEN/{game,movie}.bin "$A"/Contents/Resources/gen/
+ditto $FILES "$A"/Contents/Resources/extracted; rm "$A"/Contents/Resources/extracted/.done
 cp app/EditorIcon.icns "$A"/Contents/Resources/
 cat > "$A"/Contents/Info.plist <<P
 <?xml version="1.0" encoding="UTF-8"?>

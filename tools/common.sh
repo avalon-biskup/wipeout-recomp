@@ -16,7 +16,7 @@ need_out() {
 generate() {
   [[ -f $FILES/.done ]] || { python3 -I tools/iso_extract.py $DISC/WipeO.bin $FILES >/dev/null; touch $FILES/.done; }
   local key=$(shasum $FILES/{WIPEGAME,MOVIE}.EXE tools/{recomp,le}.py extra_entries.txt)
-  [[ -f $GEN/game.bin && -f $GEN/movie.bin && -f $GEN/.key && $(<$GEN/.key) == $key ]] && return
+  [[ -f $GEN/game_table.c && -f $GEN/movie_table.c && -f $GEN/.key && $(<$GEN/.key) == $key ]] && return
   mkdir -p $GEN; rm -f $GEN/.key
   python3 tools/recomp.py $FILES/WIPEGAME.EXE $GEN extra_entries.txt
   python3 tools/recomp.py $FILES/MOVIE.EXE $GEN
@@ -38,6 +38,8 @@ generate_xl() {
 }
 # The programs a launcher accepts must be the ones the engine is made from: known_program FILE LAUNCHER_SOURCES...
 known_program() { local s=$(shasum -a 256 $1 | cut -c1-64) f; for f in ${@:2}; do grep -q $s $f || { echo "$1 is not the version $f accepts"; exit 1; }; done; }
+# No package that is given to others may hold a game's own files: only_ours FOLDER
+only_ours() { local f=$(find $1 -type f \( -iname '*.bin' -o -iname '*.cue' -o -iname '*.iso' -o -iname 'wipegame*' -o -iname 'movie.*' -o -iname 'd3d*' -o -iname '*.wad' -o -iname '*.prm' -o -iname '*.cdda' \)); [[ -z $f ]] || { echo "game files in the package: $f"; exit 1; }; }
 # What the Windows and Linux launcher needs beside it, into folder $1.
 launcher_files() {
   mkdir -p $1; cp launcher-pc/fonts/*.ttf $1/; cp launcher-pc/fonts/OFL.txt $1/Roboto-LICENSE.txt; cp launcher-pc/miniz/LICENSE $1/miniz-LICENSE.txt

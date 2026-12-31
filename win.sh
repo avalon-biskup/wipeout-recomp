@@ -8,8 +8,8 @@ B=$WORK/win
 cmake -S . -B $B -DGEN_DIR=$GEN -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_C_COMPILER=x86_64-w64-mingw32-gcc -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
 cmake --build $B -j
 N=Wipeout; [[ $1 == editor ]] && N="Wipeout Track Editor"
-D="$WORK/package/$N for Windows"; rm -rf $D; mkdir -p $D/gen
-cp win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt; cp LICENSE $D/LICENSE.txt; cp $GEN/{game,movie}.bin $D/gen/
+D="$WORK/package/$N for Windows"; rm -rf $D; mkdir -p $D
+cp win/sdl3/bin/SDL3.dll $D/; cp win/sdl3/LICENSE.txt $D/SDL3-LICENSE.txt; cp LICENSE $D/LICENSE.txt
 if [[ $1 == editor ]]; then
 mkdir $D/CD; cp $B/Wipeout.exe $D/; ditto $FILES $D/extracted; rm $D/extracted/.done; cp $DISC/WipeO.bin $DISC/WipeO.cue $D/CD/
 E=$WORK/win-editor; cmake -S editor-pc -B $E -DCMAKE_SYSTEM_NAME=Windows -DCMAKE_SYSTEM_PROCESSOR=x86_64 -DCMAKE_CXX_COMPILER=x86_64-w64-mingw32-g++ -DCMAKE_RC_COMPILER=x86_64-w64-mingw32-windres >/dev/null
@@ -46,6 +46,7 @@ changes the keys. Alt+Enter: full screen. Gamepads work; in the launcher you pic
 
 This project's own code: GPL v3, see LICENSE.txt; source at github.com/avalon-biskup/wipeout-recomp. The games and their artwork belong to their owners.
 R
+only_ours $D
 fi
 Z="$OUT/$N for Windows.zip"; rm -f $Z; ditto -c -k --norsrc --noextattr --keepParent $D $Z
 echo "built $Z"

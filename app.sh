@@ -12,7 +12,6 @@ cp $L/launcher "$A"/Contents/MacOS/Wipeout; cp $X "$A"/Contents/MacOS/engine; fo
 cp -L /opt/homebrew/opt/sdl3/lib/libSDL3.0.dylib "$A"/Contents/Frameworks/; chmod u+w "$A"/Contents/Frameworks/*
 install_name_tool -id @rpath/libSDL3.0.dylib "$A"/Contents/Frameworks/libSDL3.0.dylib
 for e in engine engine-$^XL_GAMES; do s=$(otool -L "$A"/Contents/MacOS/$e | awk '/libSDL3/{print $1}'); [[ -z $s ]] || install_name_tool -change $s @executable_path/../Frameworks/libSDL3.0.dylib "$A"/Contents/MacOS/$e; done
-mkdir "$A"/Contents/Resources/gen; cp $GEN/{game,movie}.bin "$A"/Contents/Resources/gen/
 cp app/AppIcon.icns app/header*.jpg "$A"/Contents/Resources/; cp LICENSE "$A"/Contents/Resources/LICENSE.txt; cp /opt/homebrew/opt/sdl3/LICENSE.txt "$A"/Contents/Resources/SDL3-LICENSE.txt
 cat > "$A"/Contents/Info.plist <<P
 <?xml version="1.0" encoding="UTF-8"?>
@@ -24,7 +23,7 @@ cat > "$A"/Contents/Info.plist <<P
 <key>CFBundleExecutable</key><string>Wipeout</string>
 <key>CFBundleIconFile</key><string>AppIcon</string>
 <key>CFBundlePackageType</key><string>APPL</string>
-<key>CFBundleShortVersionString</key><string>1.0</string>
+<key>CFBundleShortVersionString</key><string>1.0.1</string>
 <key>CFBundleVersion</key><string>1</string>
 <key>LSMinimumSystemVersion</key><string>$min</string>
 <key>LSApplicationCategoryType</key><string>public.app-category.racing-games</string>
@@ -32,6 +31,7 @@ cat > "$A"/Contents/Info.plist <<P
 <key>NSHighResolutionCapable</key><true/>
 </dict></plist>
 P
+only_ours "$A"
 codesign --force -s - "$A"/Contents/Frameworks/libSDL3.0.dylib
 for e in engine engine-$^XL_GAMES; do codesign --force -s - "$A"/Contents/MacOS/$e; done
 codesign --force -s - "$A"

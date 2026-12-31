@@ -25,10 +25,9 @@ static LONG WINAPI onfault(EXCEPTION_POINTERS*e){
     return EXCEPTION_EXECUTE_HANDLER;
 }
 // The game's files sit beside Wipeout.exe, whatever folder it was started from, or in the folder that RECOMPLAUNCHER_DATA names. The log goes to wipeout.log there.
-char win_home[MAX_PATH*2]=".";
 void win_setup(void){
     SetUnhandledExceptionFilter(onfault); timeBeginPeriod(1);
-    char exe[MAX_PATH*2]; DWORD n=GetModuleFileNameA(0,exe,sizeof exe); if(n&&n<sizeof exe){ char*s=strrchr(exe,'\\'); if(s){ *s=0; SetCurrentDirectoryA(exe); strcpy(win_home,exe); } }
+    char exe[MAX_PATH*2]; DWORD n=GetModuleFileNameA(0,exe,sizeof exe); if(n&&n<sizeof exe){ char*s=strrchr(exe,'\\'); if(s){ *s=0; SetCurrentDirectoryA(exe); } }
     const char*own=getenv("RECOMPLAUNCHER_DATA"); if(own&&*own)SetCurrentDirectoryA(own);
     if(!GetConsoleWindow()) { if(own&&*own)CreateDirectoryA("logs",0); freopen(own&&*own?"logs/game.log":"wipeout.log","w",stderr); setvbuf(stderr,0,_IONBF,0); }
 }

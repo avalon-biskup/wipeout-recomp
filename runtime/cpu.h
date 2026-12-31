@@ -18,7 +18,7 @@ typedef struct {
 } cpu_t;
 extern cpu_t c; extern int budget;
 struct fent { u32 addr; void (*fn)(void); };
-struct module { const struct fent*f; int n; u32 base, end, entry, esp; const char*image; }; extern const struct module mod_game, mod_movie;
+struct module { const struct fent*f; int n; u32 base, end, entry, esp; const char*program; }; extern const struct module mod_game, mod_movie;
 void guest_poll(void); void dispatch(u32 addr); void badret(u32 want); void trap(u32 addr); void do_int(int n);
 u32 io_in(u32 port, int sz); void io_out(u32 port, u32 v, int sz); void setseg(int s, u16 v); void hlt(void);
 void div_error(u32 addr); void hook_flip(void);

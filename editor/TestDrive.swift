@@ -19,7 +19,7 @@ final class TestDrive: ObservableObject {
         let fm = FileManager.default, root = support.appendingPathComponent("drive"), track = root.appendingPathComponent("track"); try fm.createDirectory(at: track, withIntermediateDirectories: true); try fm.createDirectory(at: root.appendingPathComponent("save"), withIntermediateDirectories: true)
         for (n, d) in b.files() { try d.write(to: track.appendingPathComponent(n)) }
         let res = Bundle.main.resourceURL!, game = try disc()
-        for (d, to) in [("extracted", res.appendingPathComponent("extracted")), ("gen", res.appendingPathComponent("gen")), ("CD", game)] { let l = root.appendingPathComponent(d); if (try? fm.destinationOfSymbolicLink(atPath: l.path)) != to.path { try? fm.removeItem(at: l); try fm.createSymbolicLink(at: l, withDestinationURL: to) } }
+        for (d, to) in [("extracted", res.appendingPathComponent("extracted")), ("CD", game)] { let l = root.appendingPathComponent(d); if (try? fm.destinationOfSymbolicLink(atPath: l.path)) != to.path { try? fm.removeItem(at: l); try fm.createSymbolicLink(at: l, withDestinationURL: to) } }
         return ["--root", root.path, "--track", track.path, "--drive", "\(b.original.slot),\(pilot),\(rivals ? 2 : 3)", "--ratio", wide ? "16:9" : "4:3"]
     }
     func start(_ b: Built, pilot: Int, rivals: Bool, wide: Bool) {

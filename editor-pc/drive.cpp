@@ -14,7 +14,7 @@ void TestDrive::start(const Built &b, int pilot, bool rivals, bool wide) try {
     a = {resources + "Wipeout.exe"}; log = resources + "wipeout.log";
 #else               // the AppImage is read-only and at a new place each time: link to its files
     const char *engine = SDL_getenv("TRACKEDITOR_ENGINE"); a = {engine ? engine : resources + "../../lib/wipeout/engine", "--root", root}; log = root + "/log.txt";
-    for (std::string d : {"extracted", "gen", "CD"}) { std::string l = root + "/" + d; unlink(l.c_str()); if (symlink((resources + d).c_str(), l.c_str())) throw Error("Cannot link " + l); }
+    for (std::string d : {"extracted", "CD"}) { std::string l = root + "/" + d; unlink(l.c_str()); if (symlink((resources + d).c_str(), l.c_str())) throw Error("Cannot link " + l); }
 #endif
     for (std::string s : {std::string("--track"), track, std::string("--drive"), std::to_string(b.original->slot) + "," + std::to_string(pilot) + "," + (rivals ? "2" : "3"), std::string("--ratio"), std::string(wide ? "16:9" : "4:3")}) a.push_back(s);
     std::vector<const char *> argv; for (auto &s : a) argv.push_back(s.c_str()); argv.push_back(nullptr);

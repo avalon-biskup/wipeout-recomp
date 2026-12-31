@@ -1,6 +1,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 #include "rt.h"
+#include "le.h"
 #include "port.h"
 #include <time.h>
 #ifndef _WIN32
@@ -101,11 +102,8 @@ void guest_exit(int code){ (void)code; LONGJMP(exitjb); }
 static void run(const struct module*m){
     mod=m; free(ftab); ftab=calloc(m->end-m->base,sizeof*ftab); for(int i=0;i<m->n;i++)ftab[m->f[i].addr-m->base]=m->f[i].fn;
     memset(M,0,RAM_SIZE); memset(&c,0,sizeof c); irqd=0; budget=0;
-    const char*at=m->image;
-#ifdef _WIN32
-    char own[1100]; snprintf(own,sizeof own,"%s/%s",win_home,at); at=own;
-#endif
-    FILE*f=fopen(at,"rb"); if(!f){perror(at);exit(1);} u32 h[2]; while(fread(h,4,2,f)==2) if(fread(M+h[0],1,h[1],f)!=h[1]){WARN("short image\n");exit(1);} fclose(f);
+    char at[64]; snprintf(at,sizeof at,"extracted/%s",m->program); u32 entry=0,esp=0; // the player's own copy
+    if(!le_load(at,M,RAM_SIZE,&entry,&esp)||entry!=m->entry||esp!=m->esp){ WARN("%s is missing, or not the version this engine was made from\n",at); exit(1); }
     hw_init(); dos_init(); if(m==&mod_game)ws_init(); fninit();
     c.r[ESP]=m->esp; c.iff=1; c.zf=1; c.pr=0;
     setseg(CS,8);setseg(DS,0x10);setseg(SS,0x10);setseg(ES,0x24);
@@ -121,8 +119,7 @@ int drive_setup(void){
     w8(b+0x21,1); w8(b+0x28,k); w8(b+0x29,drive_slot); w8(b+0x2a,drive_pilot); w8(b+0x2c,k>7); w8(b+0x2d,drive_pilot/2); w8(b+0x32,drive_type);
     w32(0x480b64,drive_pilot); w32(0x480b74,~0u); return 1;
 }
-// Inside Wipeout.app gen/ is in Contents/Resources; the launcher puts the game files beside the saves, which go to ~/Library/Application Support/Wipeout.
-// Inside the Linux AppImage they are in usr/share/wipeout and saves go to ~/.local/share/Wipeout. RECOMPLAUNCHER_DATA names another folder for all of it.
+// The launcher puts the game files beside the saves: on a Mac in ~/Library/Application Support/Wipeout, from the Linux AppImage in ~/.local/share/Wipeout. RECOMPLAUNCHER_DATA names another folder for all of it.
 static void app_root(void){
 #ifdef _WIN32
     win_setup();
@@ -136,8 +133,8 @@ static void app_root(void){
     const char*data=getenv("XDG_DATA_HOME"); if(own)snprintf(root,sizeof root,"%s",own); else if(data&&*data=='/')snprintf(root,sizeof root,"%s/Wipeout",data); else if(home)snprintf(root,sizeof root,"%s/.local/share/Wipeout",home); else return;
     for(char*q=root+1;;q++) if(*q=='/'||!*q){ char k=*q; *q=0; mkdir(root,0755); *q=k; if(!k)break; }
 #endif
-    static const char*const d[]={"extracted","CD","gen"}; for(int i=0;i<3;i++){ char from[2200],to[1200]; snprintf(from,sizeof from,"%s/%s",exe,d[i]); snprintf(to,sizeof to,"%s/%s",root,d[i]); if(access(from,R_OK))continue; unlink(to); if(symlink(from,to)){perror(to);return;} }
-    char sv[1200]; snprintf(sv,sizeof sv,"%s/save",root); mkdir(sv,0755); root_dir=root;
+    static const char*const d[]={"extracted","CD"}; for(int i=0;i<2;i++){ char from[2200],to[1200]; snprintf(from,sizeof from,"%s/%s",exe,d[i]); snprintf(to,sizeof to,"%s/%s",root,d[i]); if(access(from,R_OK))continue; unlink(to); if(symlink(from,to)){perror(to);return;} }
+    char sv[1200]; snprintf(sv,sizeof sv,"%s/save",root); mkdir(sv,0755); snprintf(sv,sizeof sv,"%s/gen",root); char was[8]; if(readlink(sv,was,sizeof was)>0)unlink(sv); root_dir=root; // gen: a link that version 1.0.0 left
 #endif
 }
 #ifdef _WIN32

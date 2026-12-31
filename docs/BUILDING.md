@@ -106,7 +106,7 @@ The engine options it uses: `--track DIR` takes track files from DIR instead of 
 - F1-F3 reduced views use the original renderer.
 
 ## How it works
-- `tools/le.py` loads the LE image with relocations, rebased by 1 MB so low memory stays free for VGA.
+- `tools/le.py` loads the LE image with relocations, rebased by 1 MB so low memory stays free for VGA. `runtime/le.c` does the same when the game starts, from the player's own `WIPEGAME.EXE` and `MOVIE.EXE`: packages hold none of the game's files, which `only_ours` in `tools/common.sh` checks.
 - `tools/recomp.py` walks the code from the entry point and every relocated code pointer, and emits one C function
   per guest function (about 1030 functions, 113k instructions). Flags are computed only where they are live.
 - `runtime/cpu.h` CPU model; `main.c` dispatch and interrupt delivery (polled at loop back-edges);
