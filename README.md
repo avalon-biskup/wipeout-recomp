@@ -2,7 +2,7 @@
 
 <img src="docs/banner.jpg" alt="Wipeout: ballistic antigravity racing" width="100%">
 
-# Wipeout Recomp
+# Wipeout for PC duology recomp
 
 **Wipeout, Wipeout 2097 and Wipeout XL, in widescreen, as native programs.**<br>
 The PC versions of 1995 and 1997 on a modern Mac, Windows or Linux PC. No DOSBox, no Windows 95, no CD in the drive.
