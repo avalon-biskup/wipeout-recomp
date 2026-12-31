@@ -37,6 +37,10 @@ The PC versions of 1995 and 1997 on a modern Mac, Windows or Linux PC. No DOSBox
 | 🛠️ **A track editor** | Reshape the original circuits or build your own, then race on them |
 | 🍎🪟🐧 **macOS, Windows and Linux** | Nothing else to install |
 
+> [!NOTE]
+> **Tested only on macOS and Windows 11 so far.** The first Wipeout has been played from start to finish on macOS.
+> Windows 10 and Linux should work, but have not been confirmed on real PCs.
+
 ## 🎨 Before and after
 
 The same moment in both: the original 4:3 view on the left, 16:9 on the right.
