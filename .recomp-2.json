@@ -1,0 +1,52 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Wipeout 2097",
+  "wikidata": "Q3004206",
+  "system": "PC (Windows)",
+  "type": "recomp",
+  "original": [
+    {
+      "region": "Europe",
+      "files": [
+        {
+          "name": "D3D.EXE",
+          "sha1": "f6f80d61306d20379a7b629a2779e20eb7f3c6d6",
+          "crc32": "7b7ae24f",
+          "size": 769024
+        }
+      ]
+    },
+    {
+      "region": "USA",
+      "files": [
+        {
+          "name": "D3D.EXE",
+          "sha1": "ae06da74e2db32fd73a9d35da195e7c06cfca0f8",
+          "crc32": "783a0309",
+          "size": 769024
+        }
+      ]
+    }
+  ],
+  "project": "Wipeout for PC duology recomp",
+  "status": "released",
+  "targets": [
+    "Windows",
+    "Linux",
+    "macOS"
+  ],
+  "approach": "Static recompilation to C, with a native runtime on SDL3",
+  "maintainers": [
+    {
+      "name": "avalon-biskup",
+      "link": "https://github.com/avalon-biskup"
+    }
+  ],
+  "launchers": [
+    {
+      "path": "recomplauncher.json",
+      "format": "RecompLauncher"
+    }
+  ],
+  "notes": "Also runs Wipeout XL, the same game under its American name. Needs an image of your own disc; an .iso or the installed folder works too, but without music. Widescreen and 3D at four times the original resolution, at the original 30 frames a second. Tested on macOS and Windows 11; not yet confirmed on a real Linux PC."
+}

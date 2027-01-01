@@ -1,0 +1,44 @@
+{
+  "$schema": "https://recomp.fyi/schema/v1.json",
+  "game": "Wipeout",
+  "wikidata": "Q286205",
+  "system": "PC (DOS)",
+  "type": "recomp",
+  "original": {
+    "files": [
+      {
+        "name": "WIPEGAME.EXE",
+        "sha1": "9cbc6e2b1c222c9bf9124ce8a6cc8febedcbf7ab",
+        "crc32": "e89d25ae",
+        "size": 2693854
+      },
+      {
+        "name": "MOVIE.EXE",
+        "sha1": "4ff988479064aef9c24ac4272f22bb73c8be303d",
+        "crc32": "3f4377e5",
+        "size": 119882
+      }
+    ]
+  },
+  "project": "Wipeout for PC duology recomp",
+  "status": "released",
+  "targets": [
+    "Windows",
+    "Linux",
+    "macOS"
+  ],
+  "approach": "Static recompilation to C, with a native runtime on SDL3 (Metal on macOS)",
+  "maintainers": [
+    {
+      "name": "avalon-biskup",
+      "link": "https://github.com/avalon-biskup"
+    }
+  ],
+  "launchers": [
+    {
+      "path": "recomplauncher.json",
+      "format": "RecompLauncher"
+    }
+  ],
+  "notes": "Needs an image of your own disc: the .cue with its .bin. The ATI 3D Rage edition is not supported. Widescreen, and races at 60 frames a second. Played from start to finish on macOS, also tested on Windows 11; not yet confirmed on a real Linux PC."
+}
